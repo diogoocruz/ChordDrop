@@ -55,21 +55,23 @@
       <button class="mobile-tools-toggle" id="toggle-tools" type="button" aria-expanded="false">Ferramentas</button>
       <section class="tool-section chord-tools" aria-labelledby="chord-heading">
         <h2 id="chord-heading">Acorde</h2>
-        <output class="chord-preview" id="chord-preview" aria-live="polite">C</output>
         <div class="chord-fields">
           <label>Nota <select id="chord-root"></select></label>
           <label>Tipo <select id="chord-quality"></select></label>
+          <label>Baixo <select id="chord-bass"></select></label>
         </div>
-        <label class="bass-field">Baixo <select id="chord-bass"></select></label>
         <label class="custom-field">Ou escreve o acorde
           <input id="chord-custom" type="text" placeholder="Ex. C7(b9,#11)/E" autocomplete="off" spellcheck="false" maxlength="80">
         </label>
-        <button class="primary place-chord" id="place-chord" type="button">Colocar acorde</button>
+        <div class="place-row">
+          <output class="chord-preview" id="chord-preview" aria-live="polite">C</output>
+          <button class="primary place-chord" id="place-chord" type="button">Colocar acorde</button>
+        </div>
         <div class="selection-actions" id="selection-actions" hidden>
           <button id="move-chord" type="button">Mover</button>
           <button id="remove-chord" class="danger" type="button">Remover</button>
         </div>
-        <p class="placement-help" id="placement-help">Escolhe um acorde e clica na faixa por cima da letra para o colocar.</p>
+        <p class="placement-help" id="placement-help">Clica por cima da letra para colocar o acorde.</p>
       </section>
 
       <section class="tool-section library-tools" aria-labelledby="library-heading">
@@ -78,7 +80,7 @@
         <div class="chord-library" id="chord-library" aria-label="Acordes usados"></div>
       </section>
 
-      <section class="tool-section" aria-labelledby="transpose-heading">
+      <section class="tool-section transpose-tools" aria-labelledby="transpose-heading">
         <h2 id="transpose-heading">Transpor</h2>
         <div class="transpose-actions segmented">
           <button type="button" data-transpose="-1" aria-label="Descer um semitom">− ½ tom</button>
@@ -87,7 +89,7 @@
       </section>
 
       <section class="tool-section reuse-tools" aria-labelledby="reuse-heading">
-        <h2 id="reuse-heading">Reutilizar</h2>
+        <h2 id="reuse-heading" class="reuse-heading">Reutilizar <span id="selection-count" class="selection-count" aria-live="polite"></span></h2>
         <div class="selection-tools" aria-label="Seleção de acordes">
           <button id="select-chords" type="button" title="Shift + arrastar na folha" aria-pressed="false">Selecionar</button>
           <button class="icon-action" id="copy-chords" type="button" title="Ctrl+C" disabled>
@@ -97,7 +99,6 @@
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3"/><rect x="8" y="3" width="8" height="5" rx="1"/><path d="M8 13h8m-8 4h6"/></svg>Colar
           </button>
           <button id="erase-chords" type="button" title="Seleciona um acorde e usa Backspace ou Delete" aria-pressed="false">Apagar</button>
-          <span id="selection-count" class="selection-count" aria-live="polite"></span>
         </div>
         <div class="repeat-tools" id="repeat-tools" hidden>
           <span class="repeat-title" id="repeat-title">Caixa de repetição</span>
@@ -126,6 +127,57 @@
             <div class="patterns" id="pattern-list"></div>
           </div>
         </details>
+      </section>
+      <section class="tool-section mark-tools" aria-labelledby="mark-heading">
+        <h2 class="mark-heading">
+          <button type="button" class="mark-toggle" id="toggle-marks" aria-expanded="false" aria-controls="mark-body">
+            <span id="mark-heading">Marcas</span>
+            <span class="selection-count" id="mark-count"></span>
+          </button>
+        </h2>
+        <div class="mark-body" id="mark-body" hidden>
+        <form id="mark-form">
+          <div class="mark-lines">
+            <button type="button" id="select-lines" aria-pressed="false" title="Clica, arrasta ou usa Shift + setas na folha">Selecionar linhas</button>
+            <output id="mark-range" aria-live="polite"></output>
+          </div>
+          <div class="segmented mark-shapes" id="mark-shapes" role="radiogroup" aria-label="Forma da marca"></div>
+          <label class="mark-note-field">Nota (opcional)
+            <input type="text" id="mark-text" placeholder="Ex. Repetir 2×, a primeira lenta" maxlength="120" autocomplete="off">
+          </label>
+          <div class="mark-style" role="group" aria-label="Estilo da nota">
+            <div class="segmented">
+              <button type="button" id="mark-bold" aria-pressed="true" title="Negrito"><b>B</b></button>
+              <button type="button" id="mark-italic" aria-pressed="true" title="Itálico"><i>I</i></button>
+            </div>
+            <label class="mark-size" title="Tamanho da nota em px. Vazio segue o tamanho dos acordes.">
+              <span class="sr-only">Tamanho da nota</span>
+              <input type="number" id="mark-size" min="8" max="40" step="1" placeholder="Auto" inputmode="numeric">
+              <span aria-hidden="true">px</span>
+            </label>
+            <label class="mark-color" title="Cor da marca e da nota">
+              <span class="sr-only">Cor da marca</span>
+              <input type="color" id="mark-color">
+            </label>
+            <button type="button" class="ghost mark-color-reset" id="mark-color-reset" title="Usar a cor dos acordes">Auto</button>
+          </div>
+          <div class="mark-preview mark-note" id="mark-preview" aria-hidden="true"></div>
+          <div class="mark-place">
+            <span id="mark-place-label">Posição da nota</span>
+            <div class="segmented" id="mark-places" role="radiogroup" aria-labelledby="mark-place-label">
+              <button type="button" role="radio" data-place="top" title="Por cima das linhas">Cima</button>
+              <button type="button" role="radio" data-place="bottom" title="Por baixo das linhas">Baixo</button>
+              <button type="button" role="radio" data-place="left" title="À esquerda da marca">Esq.</button>
+              <button type="button" role="radio" data-place="right" title="À direita das linhas">Dir.</button>
+            </div>
+          </div>
+          <div class="mark-actions">
+            <button class="primary" type="submit" id="mark-submit">Marcar linhas</button>
+            <button type="button" id="mark-cancel" hidden>Cancelar</button>
+          </div>
+        </form>
+        <div class="mark-list" id="mark-list"></div>
+        </div>
       </section>
       <div class="paste-preview-tools" id="paste-preview-tools" hidden>
         <p id="paste-help"></p>
@@ -187,6 +239,13 @@
                   <legend>Página</legend>
                   <label class="range-field"><span>Margem</span><output data-unit="mm"></output><input type="range" data-layout="pageMargin"></label>
                   <div class="choice-row">
+                    <span id="columns-label">Colunas</span>
+                    <div class="segmented" role="radiogroup" aria-labelledby="columns-label">
+                      <button type="button" role="radio" data-choice="columns" data-value="1">Uma</button>
+                      <button type="button" role="radio" data-choice="columns" data-value="2">Duas</button>
+                    </div>
+                  </div>
+                  <div class="choice-row">
                     <span id="title-align-label">Título</span>
                     <div class="segmented" role="radiogroup" aria-labelledby="title-align-label">
                       <button type="button" role="radio" data-choice="titleAlign" data-value="left">Esquerda</button>
@@ -207,8 +266,16 @@
 
       <div class="paper" id="paper">
         <label class="sr-only" for="song-title">Título da música</label>
-        <input id="song-title" class="song-title" type="text" placeholder="Título da música" autocomplete="off" spellcheck="false">
+        <div class="sheet-heading">
+          <input id="song-title" class="song-title" type="text" placeholder="Título da música" autocomplete="off" spellcheck="false" maxlength="200">
+          <div class="song-credits" id="song-credits">
+            <label><span>Artista</span><input type="text" data-credit="artist" placeholder="Artista ou banda" autocomplete="off" spellcheck="false" maxlength="120"></label>
+            <label><span>Música</span><input type="text" data-credit="composer" placeholder="Compositor" autocomplete="off" spellcheck="false" maxlength="120"></label>
+            <label><span>Letra</span><input type="text" data-credit="lyricist" placeholder="Letrista" autocomplete="off" spellcheck="false" maxlength="120"></label>
+          </div>
+        </div>
         <h2 class="print-title" id="print-title"></h2>
+        <div class="print-credits" id="print-credits"></div>
         <div class="song-scroll">
           <div class="song-lines" id="song-lines"></div>
         </div>

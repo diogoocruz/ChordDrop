@@ -40,6 +40,14 @@
   const chordFont = 'Arial, Helvetica, sans-serif';
   const boxPadding = 6;
   const labelGap = 4;
+  // Room on the left of marked lines for the mark's shape, as in .song-line[data-mark].
+  const markIndent = 16;
+  const markWidth = 10;
+  // Room for a note on the left of a mark, as in .song-line[data-mark-place="left"].
+  const sideNoteWidth = 104;
+  const sideNoteGap = 6;
+  const markShapeNames = { line: 'Linha', bracket: 'Parêntese reto', brace: 'Chaveta', 'arrow-down': 'Seta para baixo', 'arrow-up': 'Seta para cima' };
+  const svgNs = 'http://www.w3.org/2000/svg';
   const repeatLabel = (times) => '×' + times;
   const pdfPreview = byId('pdf-preview');
   const pdfViewport = byId('pdf-viewport');
@@ -89,7 +97,7 @@
 
   populate(root, model.roots.map((note) => [note, note]));
   populate(quality, model.qualities);
-  populate(bass, [['', 'Fundamental'], ...model.roots.map((note) => [note, note])]);
+  populate(bass, [['', 'Nenhum'], ...model.roots.map((note) => [note, note])]);
   for (const input of formatInputs) {
     const { min, max } = model.layoutFields[input.dataset.layout];
     input.min = min;
@@ -232,7 +240,7 @@
     } else if (selected) {
       help.textContent = 'Edita o acorde selecionado, move-o ou remove-o.';
     } else {
-      help.textContent = 'Escolhe ou escreve um acorde e clica na faixa acima da letra.';
+      help.textContent = 'Clica por cima da letra para colocar o acorde.';
     }
     updateSelectionTools();
   }
@@ -304,6 +312,8 @@
       const next = model.setRepeat(song, selectedChords(), times);
       byId('repeat-times').value = times;
       change(next, { feedback: 'Os acordes repetem ' + times + ' vezes.' });
+      // The box is done, so the chords are let go.
+      clearSelection();
     } catch (error) {
       message(error.message, true);
     }
@@ -352,6 +362,11 @@
     groupSelection = [];
     selectionMode = false;
     eraseMode = false;
+    // Picking lines ends too. The lines of a mark being edited stay selected.
+    lineMode = false;
+    lineDrag = null;
+    if (editingMark === null) lineSelection = null;
+    paintLineSelection();
     endMarquee();
     endDrag();
     if (hadPreview) render();
@@ -412,6 +427,106 @@
     }
     parts.push(text.slice(offset));
     view.replaceChildren(...parts);
+  }
+
+  function markSvg(shape, width, height, mirrored = false) {
+    const svg = document.createElementNS(svgNs, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+    svg.setAttribute('width', width);
+    svg.setAttribute('height', height);
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS(svgNs, 'path');
+    path.setAttribute('d', model.markPath(shape, width, height, mirrored).map(({ start, segments }) =>
+      'M' + start.join(' ') + segments.map((point) => (point.length === 2 ? 'L' : 'C') + point.join(' ')).join('')).join(''));
+    svg.append(path);
+    return svg;
+  }
+
+  // A note in its own size, weight, slant and colour. What it leaves out
+  // follows the chords, as set in .mark-note.
+  function styleNote(note, { size, bold, italic, color }) {
+    note.style.fontSize = size ? size + 'px' : '';
+    note.style.fontWeight = bold ? '700' : '400';
+    note.style.fontStyle = italic ? 'italic' : 'normal';
+    note.style.color = color || '';
+  }
+
+  function markNote(mark) {
+    const note = document.createElement('span');
+    note.className = 'mark-note';
+    note.dataset.editMark = mark.id;
+    note.title = 'Editar marca';
+    note.textContent = mark.text;
+    styleNote(note, mark);
+    return note;
+  }
+
+  // Draws one shape beside each run of marked rows in the container. The shape
+  // spans the rows' chords and lyrics. A note at the side is centred on the
+  // run, with the shape between it and the lyrics: on the left the shape
+  // points left to it, and on the right the shape goes after the widest line
+  // and is mirrored to point right. A run that goes on in another column
+  // carries its note only where it starts.
+  function drawMarks(container) {
+    for (const old of container.querySelectorAll(':scope > .mark-shape, :scope > .mark-side-note')) old.remove();
+    const runs = [];
+    for (const row of container.children) {
+      if (!row.matches('.song-line')) continue;
+      const id = row.dataset.mark;
+      const last = runs.at(-1);
+      if (id === undefined) continue;
+      if (last?.id === id && last.last.nextElementSibling === row) last.last = row;
+      else runs.push({ id, first: row, last: row });
+    }
+    for (const { first, last } of runs) {
+      const mark = song.lines[Number(first.dataset.line)]?.mark;
+      if (!mark) continue;
+      const { shape, place } = mark;
+      // Only the run's first line carries the note, so a run continued in another column has none.
+      const text = first.dataset.markText;
+      const firstBody = first.querySelector('.line-body');
+      const lastBody = last.querySelector('.line-body');
+      const top = first.offsetTop + firstBody.offsetTop;
+      const height = Math.max(8, last.offsetTop + lastBody.offsetTop + lastBody.offsetHeight - top);
+      const onRight = place === 'right';
+      let shapeLeft = first.offsetLeft + 3 + (place === 'left' ? sideNoteWidth : 0);
+      if (onRight) {
+        let widest = 0;
+        for (let row = first; row; row = row === last ? null : row.nextElementSibling) {
+          widest = Math.max(widest, Number(row.dataset.contentWidth) || 0);
+        }
+        shapeLeft = first.offsetLeft + widest + sideNoteGap;
+      }
+      const element = document.createElement('span');
+      element.className = 'mark-shape';
+      element.dataset.shape = shape;
+      element.toggleAttribute('data-mirrored', onRight);
+      element.style.color = mark.color || '';
+      element.style.top = top + 'px';
+      element.style.left = shapeLeft + 'px';
+      element.append(markSvg(shape, markWidth, height, onRight));
+      container.append(element);
+      if (!text || (place !== 'left' && !onRight)) continue;
+      const note = markNote(mark);
+      note.classList.add('mark-side-note');
+      note.dataset.place = place;
+      if (onRight) {
+        const left = shapeLeft + markWidth + sideNoteGap;
+        note.style.left = left + 'px';
+        note.style.maxWidth = Math.max(sideNoteWidth, container.clientWidth - left) + 'px';
+      } else {
+        note.style.left = first.offsetLeft + 'px';
+        note.style.width = sideNoteWidth - sideNoteGap + 'px';
+      }
+      container.append(note);
+      note.style.top = Math.max(top, top + (height - note.offsetHeight) / 2) + 'px';
+    }
+  }
+
+  let marksFrame = 0;
+  function scheduleMarks() {
+    cancelAnimationFrame(marksFrame);
+    marksFrame = requestAnimationFrame(() => drawMarks(lines));
   }
 
   function layoutLine(index) {
@@ -520,7 +635,13 @@
       const bottom = (trackEnds.length - 1 - Number(element.dataset.track)) * step + Number(element.dataset.shift || 0);
       element.style.bottom = bottom + 'px';
     }
-    row.style.setProperty('--line-width', Math.ceil(width) + 'px');
+    // A mark takes room on the left of the line, or after it when it faces a note on the right.
+    const place = line.mark?.place;
+    const indent = !line.mark ? 0 : place === 'right' ? sideNoteGap + markWidth : markIndent + (place === 'left' ? sideNoteWidth : 0);
+    row.dataset.contentWidth = Math.ceil(width);
+    row.style.setProperty('--line-width', Math.ceil(width + indent) + 'px');
+    // A row that changes height moves the marks below it.
+    if (line.mark || lines.querySelector('.mark-shape')) scheduleMarks();
     row.style.setProperty('--track-height', (trackEnds.length ? trackEnds.length * step - 3 : 18) + 'px');
     output.replaceChildren(fragment);
   }
@@ -539,7 +660,7 @@
     for (const control of choiceControls) {
       const value = song.layout[control.dataset.choice];
       if (control.type === 'checkbox') control.checked = value;
-      else control.setAttribute('aria-checked', String(control.dataset.value === value));
+      else control.setAttribute('aria-checked', String(control.dataset.value === String(value)));
     }
     for (const button of swatches.children) {
       const theme = JSON.parse(button.dataset.theme);
@@ -551,7 +672,11 @@
   function render() {
     editingLine = null;
     if (title.value !== song.title) title.value = song.title;
+    for (const input of byId('song-credits').querySelectorAll('[data-credit]')) {
+      if (input.value !== song.credits[input.dataset.credit]) input.value = song.credits[input.dataset.credit];
+    }
     printTitle.textContent = song.title;
+    renderPrintCredits();
     lines.dataset.font = song.font;
     lines.style.setProperty('--lyric-size', song.layout.lyricSize + 'px');
     lines.style.setProperty('--lyric-height', song.layout.lineHeight / 100);
@@ -581,6 +706,22 @@
       if (index === 0 && song.lines.length === 1) input.placeholder = 'Escreve ou cola a letra aqui';
       const lane = row.querySelector('.chord-lane');
       lane.setAttribute('aria-label', 'Colocar acorde na linha ' + (index + 1));
+      if (line?.mark) {
+        const { id, text, shape, place } = line.mark;
+        row.dataset.mark = id;
+        row.dataset.markShape = shape;
+        row.dataset.markPlace = place;
+        const first = song.lines[index - 1]?.mark?.id !== id;
+        const last = song.lines[index + 1]?.mark?.id !== id;
+        // A note above or below sits in the first or last line. A note at the
+        // side is drawn with the shape, which needs its text on the first line.
+        if (first) row.dataset.markText = text;
+        if (text && ((place === 'top' && first) || (place === 'bottom' && last))) {
+          const note = markNote(line.mark);
+          if (place === 'top') row.prepend(note);
+          else row.append(note);
+        }
+      }
       if (!line) {
         row.classList.add('preview-line');
         row.inert = true;
@@ -589,10 +730,23 @@
     }
     lines.replaceChildren(fragment);
     for (let index = 0; index < count; index++) layoutLine(index);
+    drawMarks(lines);
+    paintLineSelection();
     renderPatterns();
+    renderMarks();
     updateLineAction();
     updateTools();
     if (!pdfPreview.hidden) renderPdf();
+  }
+
+  // Printing the editor shows the credits as text, as it does the title.
+  function renderPrintCredits() {
+    byId('print-credits').replaceChildren(...model.creditLines(song.credits).map((text, index) => {
+      const line = document.createElement('p');
+      line.classList.toggle('is-artist', index === 0 && Boolean(song.credits.artist.trim()));
+      line.textContent = text;
+      return line;
+    }));
   }
 
   function updatePrintFormat() {
@@ -620,6 +774,23 @@
     scalePdf();
   }
 
+  // The editor makes chord rows tall enough to click. On paper a chord row is
+  // only as tall as its text, and a line without chords has no chord row.
+  function pdfChordHeight() {
+    return Math.ceil(song.layout.chordSize * 1.2);
+  }
+
+  function compactRow(row) {
+    const step = pdfChordHeight() + 2;
+    const items = Array.from(row.querySelectorAll('.placed-chords > [data-track]'));
+    const tracks = items.reduce((count, item) => Math.max(count, Number(item.dataset.track) + 1), 0);
+    for (const item of items) {
+      item.style.bottom = (tracks - 1 - Number(item.dataset.track)) * step + Number(item.dataset.shift || 0) + 'px';
+    }
+    row.style.setProperty('--track-height', (tracks ? tracks * step - 2 : 0) + 'px');
+    row.toggleAttribute('data-chordless', !tracks);
+  }
+
   function renderPdf() {
     pdfPages.replaceChildren();
     pdfPages.style.setProperty('--preview-scale', 1);
@@ -637,40 +808,76 @@
       content.className = 'pdf-sheet song-lines';
       content.dataset.font = song.font;
       content.style.cssText = lines.style.cssText;
-      if (pageNumber === 1 && song.title.trim()) {
-        const heading = document.createElement('h3');
-        heading.className = 'pdf-title';
-        heading.dataset.align = song.layout.titleAlign;
-        heading.textContent = song.title;
-        content.append(heading);
+      content.style.setProperty('--chord-height', pdfChordHeight() + 'px');
+      const credits = model.creditLines(song.credits);
+      if (pageNumber === 1 && (song.title.trim() || credits.length)) {
+        const block = document.createElement('header');
+        block.className = 'pdf-heading-block';
+        if (song.title.trim()) {
+          const heading = document.createElement('h3');
+          heading.className = 'pdf-title';
+          heading.dataset.align = song.layout.titleAlign;
+          heading.textContent = song.title;
+          block.append(heading);
+        }
+        for (const [index, text] of credits.entries()) {
+          const line = document.createElement('p');
+          const artist = index === 0 && Boolean(song.credits.artist.trim());
+          line.className = 'pdf-credit' + (artist ? ' is-artist' : '');
+          line.dataset.align = song.layout.titleAlign;
+          line.style.color = artist ? song.layout.lyricColor : mixColor(song.layout.lyricColor, song.layout.paperColor, .7);
+          line.textContent = text;
+          block.append(line);
+        }
+        content.append(block);
       }
+      const grid = document.createElement('div');
+      grid.className = 'pdf-columns';
+      grid.style.setProperty('--columns', song.layout.columns);
+      const columns = Array.from({ length: song.layout.columns }, () => {
+        const column = document.createElement('div');
+        column.className = 'pdf-column';
+        return column;
+      });
+      grid.append(...columns);
+      content.append(grid);
       page.append(content);
       pdfPages.append(page);
-      return { page, content };
+      return { page, content, columns };
     }
-    let { page, content } = newPage();
-    let rowsOnPage = 0;
-    for (const source of lines.children) {
+    let { page, content, columns } = newPage();
+    let column = 0;
+    let rowsInColumn = 0;
+    for (const source of lines.querySelectorAll(':scope > .song-line')) {
       const row = source.cloneNode(true);
+      row.removeAttribute('data-line-selected');
       for (const control of row.querySelectorAll('input, .lyric-measure, .chord-lane')) control.remove();
       for (const chord of row.querySelectorAll('.placed-chord')) {
         const printed = document.createElement('span');
         printed.className = 'placed-chord';
         printed.style.cssText = chord.style.cssText;
+        printed.dataset.track = chord.dataset.track;
         printed.textContent = chord.textContent;
         chord.replaceWith(printed);
       }
+      compactRow(row);
       const inset = Number.parseFloat(getComputedStyle(page).paddingTop) * 2;
-      content.append(row);
-      if (rowsOnPage && content.offsetHeight > page.clientHeight - inset) {
+      columns[column].append(row);
+      // A full column moves on to the next one, and the last column to a new page.
+      if (rowsInColumn && content.offsetHeight > page.clientHeight - inset) {
         row.remove();
-        ({ page, content } = newPage());
-        content.append(row);
-        rowsOnPage = 0;
+        if (++column === columns.length) {
+          ({ page, content, columns } = newPage());
+          column = 0;
+        }
+        columns[column].append(row);
+        rowsInColumn = 0;
       }
-      rowsOnPage++;
-      tooWide ||= Number.parseFloat(row.style.getPropertyValue('--line-width')) > content.clientWidth;
+      rowsInColumn++;
+      tooWide ||= Number.parseFloat(row.style.getPropertyValue('--line-width')) > columns[column].clientWidth;
     }
+    // A mark that runs into the next column or page is drawn again there.
+    for (const container of pdfPages.querySelectorAll('.pdf-column')) drawMarks(container);
     if (song.layout.pageNumbers) {
       for (const [index, page] of Array.from(pdfPages.children).entries()) {
         const number = document.createElement('div');
@@ -682,6 +889,9 @@
     }
     byId('preview-page-count').textContent = pageNumber + (pageNumber === 1 ? ' página' : ' páginas') + ' · A4';
     byId('pdf-warning').hidden = !tooWide;
+    byId('pdf-warning').textContent = song.layout.columns > 1
+      ? 'Há linhas mais largas do que a coluna. Usa uma coluna, reduz o tamanho da letra ou a margem, ou divide essas linhas.'
+      : 'Há linhas mais largas do que a folha. Reduz o tamanho da letra ou a margem, ou divide essas linhas.';
     scalePdf();
   }
 
@@ -761,7 +971,9 @@
   // and carries none of the URL or date that the browser adds when printing.
   function buildPdf(jsPDF) {
     const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
-    doc.setProperties({ title: song.title.trim() || 'Cifra', creator: 'ChordDrop' });
+    const { artist, composer, lyricist } = song.credits;
+    const author = [...new Set([artist, composer, lyricist].map((name) => name.trim()).filter(Boolean))].join(', ');
+    doc.setProperties({ title: song.title.trim() || 'Cifra', creator: 'ChordDrop', ...(author && { author }) });
     const probe = document.createElement('span');
     probe.className = 'pdf-probe';
     for (const [pageIndex, page] of Array.from(pdfPages.children).entries()) {
@@ -780,7 +992,26 @@
         doc.roundedRect((rect.left - bounds.left) * scale + line / 2, (rect.top - bounds.top) * scale + line / 2,
           rect.width * scale - line, rect.height * scale - line, radius, radius, 'S');
       }
-      for (const element of page.querySelectorAll('.pdf-title, .print-lyric, .placed-chord, .repeat-label, .pdf-page-number')) {
+      // jsPDF takes each segment relative to where the previous one ended.
+      for (const shape of page.querySelectorAll('.mark-shape')) {
+        const rect = shape.getBoundingClientRect();
+        const style = getComputedStyle(shape.querySelector('path'));
+        const [x, y] = [(rect.left - bounds.left) * scale, (rect.top - bounds.top) * scale];
+        doc.setDrawColor(...rgb(style.stroke));
+        doc.setLineWidth(Number.parseFloat(style.strokeWidth) * 25.4 / 96);
+        doc.setLineCap('round');
+        doc.setLineJoin('round');
+        for (const { start, segments } of model.markPath(shape.dataset.shape, rect.width * scale, rect.height * scale, shape.hasAttribute('data-mirrored'))) {
+          let current = start;
+          const relative = segments.map((point) => {
+            const moved = point.map((value, index) => value - current[index % 2]);
+            current = point.slice(-2);
+            return moved;
+          });
+          doc.lines(relative, x + start[0], y + start[1], [1, 1], 'S', false);
+        }
+      }
+      for (const element of page.querySelectorAll('.pdf-title, .pdf-credit, .mark-note, .print-lyric, .placed-chord, .repeat-label, .pdf-page-number')) {
         if (!element.textContent.trim()) continue;
         const style = getComputedStyle(element);
         const segments = textSegments(element);
@@ -788,17 +1019,19 @@
         const baseline = (probe.getBoundingClientRect().bottom - bounds.top) * scale;
         probe.remove();
         const lyric = element.matches('.print-lyric');
-        const title = element.matches('.pdf-title');
+        const title = element.matches('.pdf-title, .pdf-credit, .mark-note');
+        const bold = Number(style.fontWeight) >= 600;
+        const italic = style.fontStyle === 'italic';
         doc.setFont(lyric ? pdfFonts[song.font] : (title && song.font === 'serif' ? 'times' : 'helvetica'),
-          Number(style.fontWeight) >= 600 ? 'bold' : 'normal');
+          bold && italic ? 'bolditalic' : bold ? 'bold' : italic ? 'italic' : 'normal');
         doc.setFontSize(Number.parseFloat(style.fontSize) * .75);
         doc.setTextColor(...rgb(style.color));
         if (title) {
           const box = element.getBoundingClientRect();
-          const center = style.textAlign === 'center';
-          const x = ((center ? (box.left + box.right) / 2 : box.left) - bounds.left) * scale;
-          doc.text(pdfText(element.textContent), x, baseline, {
-            align: center ? 'center' : 'left', maxWidth: box.width * scale, lineHeightFactor: 1.2
+          const align = ['center', 'right'].includes(style.textAlign) ? style.textAlign : 'left';
+          const anchor = { left: box.left, center: (box.left + box.right) / 2, right: box.right }[align];
+          doc.text(pdfText(element.textContent), (anchor - bounds.left) * scale, baseline, {
+            align, maxWidth: box.width * scale, lineHeightFactor: Number.parseFloat(style.lineHeight) / Number.parseFloat(style.fontSize) || 1.2
           });
           continue;
         }
@@ -1128,6 +1361,279 @@
     }
   });
 
+  const markForm = byId('mark-form');
+  const markText = byId('mark-text');
+  const markShapes = byId('mark-shapes');
+  const selectLines = byId('select-lines');
+  let editingMark = null;
+  let markShape = 'line';
+  let markPlace = 'top';
+  // The note's own style. A size or colour of null follows the chords.
+  let markStyle = { size: null, bold: true, italic: true, color: null };
+  const markPlaces = byId('mark-places');
+  // Lines picked on the sheet for a mark, from where the selection started to where it ends.
+  let lineMode = false;
+  let lineSelection = null;
+  let lineDrag = null;
+
+  for (const shape of model.markShapes) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('role', 'radio');
+    button.dataset.shape = shape;
+    button.title = markShapeNames[shape];
+    button.setAttribute('aria-label', markShapeNames[shape]);
+    button.append(markSvg(shape, markWidth, 20));
+    markShapes.append(button);
+  }
+
+  function selectedLineRange() {
+    if (!lineSelection) return null;
+    const last = song.lines.length - 1;
+    return {
+      from: Math.min(last, lineSelection.anchor, lineSelection.focus),
+      to: Math.min(last, Math.max(lineSelection.anchor, lineSelection.focus))
+    };
+  }
+
+  function rangeLabel({ from, to }) {
+    return from === to ? 'Linha ' + (from + 1) : 'Linhas ' + (from + 1) + '–' + (to + 1);
+  }
+
+  function paintLineSelection() {
+    const range = selectedLineRange();
+    for (const row of lines.querySelectorAll(':scope > .song-line')) {
+      const index = Number(row.dataset.line);
+      row.toggleAttribute('data-line-selected', Boolean(range) && index >= range.from && index <= range.to);
+    }
+    lines.toggleAttribute('data-line-mode', lineMode);
+    selectLines.setAttribute('aria-pressed', String(lineMode));
+    byId('mark-range').textContent = range ? rangeLabel(range) : 'Nenhuma linha selecionada';
+    for (const button of markShapes.children) {
+      button.setAttribute('aria-checked', String(button.dataset.shape === markShape));
+    }
+    for (const button of markPlaces.children) {
+      button.setAttribute('aria-checked', String(button.dataset.place === markPlace));
+    }
+    paintMarkStyle();
+  }
+
+  // Marks open on request. On wide screens the open panel takes two columns,
+  // so it stays closed until it is needed.
+  const marksKey = 'chorddrop.marks-open';
+  function setMarksOpen(open) {
+    byId('mark-body').hidden = !open;
+    byId('toggle-marks').setAttribute('aria-expanded', String(open));
+    document.body.toggleAttribute('data-marks-open', open);
+    try { localStorage.setItem(marksKey, open ? '1' : ''); } catch {}
+  }
+  byId('toggle-marks').addEventListener('click', () => {
+    const open = byId('mark-body').hidden;
+    // Closing the marks stops picking lines and editing a mark.
+    if (!open) resetMarkForm();
+    setMarksOpen(open);
+  });
+  try {
+    if (localStorage.getItem(marksKey)) setMarksOpen(true);
+  } catch {}
+
+  function renderMarks() {
+    const runs = model.markRuns(song);
+    byId('mark-count').textContent = runs.length || '';
+    byId('mark-list').replaceChildren(...runs.map((run) => {
+      const item = document.createElement('div');
+      item.className = 'mark-item';
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.dataset.editMark = run.id;
+      edit.setAttribute('aria-pressed', String(editingMark === run.id));
+      const range = document.createElement('small');
+      range.textContent = rangeLabel(run);
+      const label = document.createElement('span');
+      label.textContent = run.text || markShapeNames[run.shape];
+      edit.append(markSvg(run.shape, markWidth, 20), range, label);
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'danger';
+      remove.dataset.removeMark = run.id;
+      remove.textContent = 'Remover';
+      remove.setAttribute('aria-label', 'Remover marca, ' + rangeLabel(run));
+      item.append(edit, remove);
+      return item;
+    }));
+  }
+
+  function resetMarkForm() {
+    editingMark = null;
+    lineMode = false;
+    lineSelection = null;
+    lineDrag = null;
+    markText.value = '';
+    byId('mark-submit').textContent = 'Marcar linhas';
+    byId('mark-cancel').hidden = true;
+    paintLineSelection();
+    renderMarks();
+  }
+
+  // Editing a mark selects its lines, so they can be picked again on the sheet.
+  function editMark(id) {
+    const run = model.markRuns(song).find((item) => item.id === id);
+    if (!run) return;
+    clearSelection();
+    setMarksOpen(true);
+    editingMark = id;
+    markText.value = run.text;
+    markShape = run.shape;
+    markPlace = run.place;
+    markStyle = { size: run.size, bold: run.bold, italic: run.italic, color: run.color };
+    byId('mark-size').value = run.size ?? '';
+    lineMode = true;
+    lineSelection = { anchor: run.from, focus: run.to };
+    byId('mark-submit').textContent = 'Atualizar marca';
+    byId('mark-cancel').hidden = false;
+    paintLineSelection();
+    renderMarks();
+    if (matchMedia('(max-width: 760px)').matches) expandMobileTools(true);
+    markText.focus({ preventScroll: true });
+  }
+
+  // Picking starts from the line with the cursor, or from the lines already picked.
+  function startLineMode(hint) {
+    const kept = lineSelection;
+    clearSelection();
+    const line = Math.min(insertionPoint.line, song.lines.length - 1);
+    lineMode = true;
+    lineSelection = kept || { anchor: line, focus: line };
+    paintLineSelection();
+    message(hint);
+  }
+
+  selectLines.addEventListener('click', () => {
+    if (lineMode) {
+      lineMode = false;
+      paintLineSelection();
+      return;
+    }
+    startLineMode('Clica numa linha, arrasta por várias ou usa Shift + clique. As setas também mudam a seleção.');
+  });
+  markShapes.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-shape]');
+    if (!button) return;
+    markShape = button.dataset.shape;
+    paintLineSelection();
+  });
+  // Shows the style buttons and a sample of the note as it will look.
+  function paintMarkStyle() {
+    byId('mark-bold').setAttribute('aria-pressed', String(markStyle.bold));
+    byId('mark-italic').setAttribute('aria-pressed', String(markStyle.italic));
+    byId('mark-color').value = markStyle.color || song.layout.chordColor;
+    byId('mark-color-reset').setAttribute('aria-pressed', String(!markStyle.color));
+    const preview = byId('mark-preview');
+    preview.textContent = markText.value.trim() || 'Nota';
+    preview.style.setProperty('--chord-size', song.layout.chordSize + 'px');
+    preview.style.setProperty('--sheet-chord', song.layout.chordColor);
+    preview.style.setProperty('--sheet-paper', song.layout.paperColor);
+    styleNote(preview, markStyle);
+  }
+
+  function setMarkStyle(patch) {
+    markStyle = { ...markStyle, ...patch };
+    paintMarkStyle();
+  }
+
+  byId('mark-bold').addEventListener('click', () => setMarkStyle({ bold: !markStyle.bold }));
+  byId('mark-italic').addEventListener('click', () => setMarkStyle({ italic: !markStyle.italic }));
+  byId('mark-size').addEventListener('input', (event) => {
+    const value = event.target.valueAsNumber;
+    const { min, max } = model.noteSize;
+    setMarkStyle({ size: Number.isInteger(value) && value >= min && value <= max ? value : null });
+  });
+  byId('mark-color').addEventListener('input', (event) => setMarkStyle({ color: event.target.value }));
+  byId('mark-color-reset').addEventListener('click', () => setMarkStyle({ color: null }));
+  markText.addEventListener('input', paintMarkStyle);
+
+  markPlaces.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-place]');
+    if (!button) return;
+    markPlace = button.dataset.place;
+    paintLineSelection();
+  });
+  markForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const range = selectedLineRange();
+    // Without lines picked yet, the button starts picking them.
+    if (!range) {
+      startLineMode('Escolhe as linhas na folha (clica ou arrasta) e carrega outra vez em Marcar linhas.');
+      return;
+    }
+    try {
+      const next = model.setMark(song, range.from, range.to, { text: markText.value, shape: markShape, place: markPlace, ...markStyle }, editingMark ?? undefined);
+      const feedback = editingMark === null ? 'Marca adicionada.' : 'Marca atualizada.';
+      resetMarkForm();
+      change(next, { feedback });
+    } catch (error) {
+      message(error.message, true);
+    }
+  });
+  byId('mark-cancel').addEventListener('click', resetMarkForm);
+  byId('mark-list').addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    if ('editMark' in button.dataset) {
+      editMark(Number(button.dataset.editMark));
+    } else {
+      const id = Number(button.dataset.removeMark);
+      if (editingMark === id) resetMarkForm();
+      change(model.removeMark(song, id), { feedback: 'Marca removida.' });
+    }
+  });
+
+  // While picking lines, the sheet only selects: a click picks a line, Shift
+  // extends the selection and a drag runs over several lines.
+  function lineAt(x, y) {
+    const row = document.elementFromPoint(x, y)?.closest('#song-lines > .song-line');
+    return row && !row.inert ? Number(row.dataset.line) : null;
+  }
+  lines.addEventListener('pointerdown', (event) => {
+    if (!lineMode || event.button !== 0) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const index = lineAt(event.clientX, event.clientY);
+    if (index === null) return;
+    lineSelection = event.shiftKey && lineSelection ? { ...lineSelection, focus: index } : { anchor: index, focus: index };
+    lineDrag = event.pointerId;
+    lines.setPointerCapture(event.pointerId);
+    paintLineSelection();
+  }, true);
+  lines.addEventListener('pointermove', (event) => {
+    if (lineDrag !== event.pointerId) return;
+    const index = lineAt(event.clientX, event.clientY);
+    if (index === null || index === lineSelection.focus) return;
+    lineSelection = { ...lineSelection, focus: index };
+    paintLineSelection();
+  });
+  for (const eventType of ['pointerup', 'pointercancel']) {
+    lines.addEventListener(eventType, (event) => {
+      if (lineDrag === event.pointerId) lineDrag = null;
+    });
+  }
+  for (const eventType of ['click', 'dragstart']) {
+    lines.addEventListener(eventType, (event) => {
+      if (!lineMode) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+  }
+  document.addEventListener('keydown', (event) => {
+    if (!lineMode || !['ArrowUp', 'ArrowDown'].includes(event.key) ||
+        document.activeElement.matches('input, textarea, select')) return;
+    event.preventDefault();
+    const focus = Math.min(song.lines.length - 1, Math.max(0, (lineSelection?.focus ?? 0) + (event.key === 'ArrowUp' ? -1 : 1)));
+    lineSelection = event.shiftKey && lineSelection ? { ...lineSelection, focus } : { anchor: focus, focus };
+    paintLineSelection();
+    lines.children[focus].scrollIntoView({ block: 'nearest' });
+  });
+
   // The line with the text cursor shows its plain text for typing. Switching
   // waits until the pointer is released so the layout never moves under a click.
   function syncEditingLine() {
@@ -1205,13 +1711,19 @@
     event.preventDefault();
     event.stopPropagation();
     try {
-      chordClipboard = model.readBlock(JSON.parse(text));
+      chordClipboard = model.readBlock(JSON.parse(text), 500);
       previewAtCursor(chordClipboard, 'Acordes colados.');
     } catch {
       message('Não foi possível colar a seleção de acordes.', true);
     }
   }, true);
 
+  byId('song-credits').addEventListener('input', (event) => {
+    const key = event.target.dataset.credit;
+    if (!key) return;
+    change({ ...song, credits: { ...song.credits, [key]: event.target.value } }, { group: 'credit-' + key, repaint: false });
+    renderPrintCredits();
+  });
   title.addEventListener('input', () => {
     printTitle.textContent = title.value;
     change({ ...song, title: title.value }, { group: 'title', repaint: false });
@@ -1240,7 +1752,8 @@
     if (button.dataset.font && button.dataset.font !== song.font) {
       change({ ...song, font: button.dataset.font });
     } else if (button.dataset.choice) {
-      setLayout({ [button.dataset.choice]: button.dataset.value });
+      const { choice, value } = button.dataset;
+      setLayout({ [choice]: model.choiceFields[choice].find((option) => String(option) === value) });
     } else if (button.dataset.theme) {
       setLayout(JSON.parse(button.dataset.theme));
     }
@@ -1395,6 +1908,11 @@
   }
 
   lines.addEventListener('click', (event) => {
+    const note = event.target.closest('.mark-note');
+    if (note && !blockPaste) {
+      editMark(Number(note.dataset.editMark));
+      return;
+    }
     const row = event.target.closest('.song-line');
     if (blockPaste && row && !row.inert) {
       const input = row.querySelector('.lyric-input');
@@ -1612,6 +2130,7 @@
     if (event.key === 'Escape') {
       if (!lyricsEditor.hidden) { setLyricsMode(false); return; }
       if (!pdfPreview.hidden) { setPdfMode(false); return; }
+      if (editingMark !== null) resetMarkForm();
       clearSelection();
       for (const menu of menus) {
         if (!menu.open) continue;
@@ -1625,7 +2144,7 @@
       return;
     }
     if ((!event.ctrlKey && !event.metaKey) || event.altKey ||
-        document.activeElement.matches('#chord-custom, #bulk-lyrics, #pattern-name')) return;
+        document.activeElement.matches('#chord-custom, #bulk-lyrics, #pattern-name, #mark-text')) return;
     const key = event.key.toLowerCase();
     if (key === 'z' || key === 'y') {
       event.preventDefault();

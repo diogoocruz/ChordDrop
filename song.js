@@ -13,15 +13,15 @@ const ChordSheet = (() => {
   const layoutFields = {
     lyricSize: { min: 12, max: 32, initial: 16 },
     chordSize: { min: 10, max: 28, initial: 14 },
-    lineHeight: { min: 100, max: 200, initial: 125 },
-    lineGap: { min: 0, max: 40, initial: 2 },
-    chordGap: { min: 0, max: 24, initial: 0 },
+    lineHeight: { min: 90, max: 200, initial: 125 },
+    lineGap: { min: -2, max: 40, initial: 2 },
+    chordGap: { min: -4, max: 24, initial: 0 },
     paperPadding: { min: 8, max: 64, initial: 24 },
     pageMargin: { min: 6, max: 32, initial: 14 },
     titleSize: { min: 14, max: 48, initial: 22 }
   };
   const colorFields = { lyricColor: '#1a1a1f', chordColor: '#2f4fd8', paperColor: '#ffffff' };
-  const choiceFields = { titleAlign: ['left', 'center'], pageNumbers: [false, true] };
+  const choiceFields = { titleAlign: ['left', 'center'], pageNumbers: [false, true], columns: [1, 2] };
   const chromatic = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
   const sharps = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
   const flats = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
@@ -31,7 +31,17 @@ const ChordSheet = (() => {
   const blankLine = (text = '') => ({ text, chords: [] });
   const defaultLayout = () => ({ ...Object.fromEntries(Object.entries(layoutFields).map(([key, field]) => [key, field.initial])), ...colorFields,
     ...Object.fromEntries(Object.entries(choiceFields).map(([key, [initial]]) => [key, initial])) });
-  const empty = () => ({ title: '', font: 'mono', layout: defaultLayout(), lines: [blankLine()], library: [], patterns: [] });
+  const creditFields = ['artist', 'composer', 'lyricist'];
+  // The same limits as the title and credit fields in the editor.
+  const titleLength = 200;
+  const creditLength = 120;
+  const noteLength = 120;
+  const markShapes = ['line', 'bracket', 'brace', 'arrow-down', 'arrow-up'];
+  const notePlaces = ['top', 'bottom', 'left', 'right'];
+  const noteSize = { min: 8, max: 40 };
+  const oneLine = (text, limit) => Array.from(cleanLines(text).join(' ')).slice(0, limit).join('');
+  const emptyCredits = () => Object.fromEntries(creditFields.map((key) => [key, '']));
+  const empty = () => ({ title: '', credits: emptyCredits(), font: 'mono', layout: defaultLayout(), lines: [blankLine()], library: [], patterns: [] });
 
   function parseChord(text) {
     const match = text.trim().replaceAll('♯', '#').replaceAll('♭', 'b').match(chordPattern);
@@ -110,26 +120,140 @@ const ChordSheet = (() => {
       const at = chord.at >= end ? chord.at + delta : Math.min(chord.at, end + delta);
       return { ...chord, at };
     });
-    return { text, chords };
+    return { ...line, text, chords };
   }
 
+  // A line split in the middle of a mark keeps every new line inside the mark.
   function insertLines(line, start, end, parts) {
     const remainder = editLine(line, line.text.slice(0, start) + line.text.slice(end), { start, end });
-    const first = blankLine(remainder.text.slice(0, start) + parts[0]);
+    const marked = (text) => ({ ...blankLine(text), ...(line.mark && { mark: line.mark }) });
+    const first = marked(remainder.text.slice(0, start) + parts[0]);
     const tail = parts.at(-1);
-    const last = blankLine(tail + remainder.text.slice(start));
+    const last = marked(tail + remainder.text.slice(start));
     for (const chord of remainder.chords) {
       if (chord.at < start || (!line.text && chord.at === 0 && parts[0])) first.chords.push(chord);
       else last.chords.push({ ...chord, at: tail.length + chord.at - start });
     }
-    return [first, ...parts.slice(1, -1).map(blankLine), last];
+    return [first, ...parts.slice(1, -1).map(marked), last];
   }
 
   function joinLines(first, last) {
+    const mark = first.mark || last.mark;
     return {
       text: first.text + last.text,
-      chords: [...first.chords, ...last.chords.map((chord) => ({ ...chord, at: chord.at + first.text.length }))]
+      chords: [...first.chords, ...last.chords.map((chord) => ({ ...chord, at: chord.at + first.text.length }))],
+      ...(mark && { mark })
     };
+  }
+
+  // A mark is a shape beside a run of lines, such as a bracket or an arrow,
+  // with an optional note. Each line in the run carries the same mark, so the
+  // mark follows the lines through edits.
+  function markRuns(song) {
+    const runs = [];
+    for (const [index, line] of song.lines.entries()) {
+      if (!line.mark) continue;
+      const last = runs.at(-1);
+      if (last && last.id === line.mark.id && last.to === index - 1) last.to = index;
+      else runs.push({ ...line.mark, from: index, to: index });
+    }
+    return runs;
+  }
+
+  // How a mark looks: its note, shape and note position, and the note's own
+  // size, weight, slant and colour. A size or colour of null follows the
+  // chords. Returns null when any of it is not valid.
+  function readMark(value) {
+    const text = typeof value?.text === 'string' ? oneLine(value.text, noteLength).trim() : null;
+    const { shape = 'line', place = 'top', size = null, bold = true, italic = true, color = null } = value || {};
+    if (text === null || !markShapes.includes(shape) || !notePlaces.includes(place) ||
+        (size !== null && !(Number.isInteger(size) && size >= noteSize.min && size <= noteSize.max)) ||
+        typeof bold !== 'boolean' || typeof italic !== 'boolean' ||
+        (color !== null && !/^#[\da-f]{6}$/i.test(color))) return null;
+    return { text, shape, place, size, bold, italic, color: color && color.toLowerCase() };
+  }
+
+  const markKeys = ['id', 'text', 'shape', 'place', 'size', 'bold', 'italic', 'color'];
+  function sameMark(first, second) {
+    return markKeys.every((key) => first[key] === second[key]);
+  }
+
+  // The outline of each shape in a box `width` wide and `height` tall, as
+  // subpaths of lines ([x, y]) and cubic curves ([x1, y1, x2, y2, x, y]).
+  // A mirrored shape faces right, as a "}" after the lyrics.
+  function markPath(shape, width, height, mirrored = false) {
+    const path = shapePath(shape, width, height);
+    if (!mirrored) return path;
+    const flip = (point) => point.map((value, index) => index % 2 ? value : width - value);
+    return path.map(({ start, segments }) => ({ start: flip(start), segments: segments.map(flip) }));
+  }
+
+  function shapePath(shape, width, height) {
+    const [left, middle, right] = [width * .15, width * .5, width * .85];
+    const head = Math.min(width * .6, height / 2);
+    const spine = { start: [middle, 0], segments: [[middle, height]] };
+    if (shape === 'bracket') return [{ start: [right, 0], segments: [[width * .3, 0], [width * .3, height], [right, height]] }];
+    if (shape === 'arrow-down') return [spine, { start: [left, height - head], segments: [[middle, height], [right, height - head]] }];
+    if (shape === 'arrow-up') return [spine, { start: [left, head], segments: [[middle, 0], [right, head]] }];
+    if (shape === 'brace') {
+      const point = width * .1;
+      const half = height / 2;
+      const curl = Math.min(width * .4, height / 4);
+      return [{ start: [right, 0], segments: [
+        [middle, 0, middle, 0, middle, curl], [middle, half - curl],
+        [middle, half, middle, half, point, half], [middle, half, middle, half, middle, half + curl],
+        [middle, height - curl], [middle, height, middle, height, right, height]
+      ] }];
+    }
+    return [spine];
+  }
+
+  function withoutMark({ mark, ...line }) {
+    return line;
+  }
+
+  // Gives each run of lines its own id and one look, so a mark cut in two by
+  // another one becomes two marks.
+  function normalizeMarks(lines) {
+    const seen = new Set();
+    let nextId = lines.reduce((max, line) => line.mark ? Math.max(max, line.mark.id + 1) : max, 0);
+    let current = null;
+    return lines.map((line) => {
+      if (!line.mark) {
+        current = null;
+        return line;
+      }
+      if (current?.source !== line.mark.id) {
+        const id = seen.has(line.mark.id) ? nextId++ : line.mark.id;
+        seen.add(line.mark.id);
+        seen.add(id);
+        current = { source: line.mark.id, mark: { ...line.mark, id } };
+      }
+      return sameMark(line.mark, current.mark) ? line : { ...line, mark: current.mark };
+    });
+  }
+
+  // Marks the lines from `from` to `to` with a shape and a note, which may be
+  // empty. With an id, the existing mark moves to these lines. Marks under the
+  // new one give way.
+  function setMark(song, from, to, style = {}, id) {
+    const look = readMark({ text: '', ...style });
+    if (!look) throw new Error('Escolhe uma forma para a marca.');
+    const [start, end] = [Math.min(from, to), Math.max(from, to)];
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end >= song.lines.length) {
+      throw new Error('Seleciona linhas da folha para a marca.');
+    }
+    const markId = id ?? song.lines.reduce((max, line) => line.mark ? Math.max(max, line.mark.id + 1) : max, 0);
+    const mark = { id: markId, ...look };
+    const lines = song.lines.map((line, index) => {
+      if (index >= start && index <= end) return { ...line, mark };
+      return line.mark?.id === markId ? withoutMark(line) : line;
+    });
+    return { ...song, lines: normalizeMarks(lines) };
+  }
+
+  function removeMark(song, id) {
+    return { ...song, lines: song.lines.map((line) => line.mark?.id === id ? withoutMark(line) : line) };
   }
 
   function editLyrics(song, lyrics) {
@@ -207,6 +331,16 @@ const ChordSheet = (() => {
     }
     matchRun(oldEnd, newEnd);
     lines.push(...before.slice(oldEnd));
+    // New lines written inside a mark join it.
+    for (let index = 1; index < lines.length; index++) {
+      if (lines[index].mark || !lines[index - 1].mark) continue;
+      let next = index;
+      while (next < lines.length && !lines[next].mark) next++;
+      if (lines[next]?.mark.id === lines[index - 1].mark.id) {
+        for (let fill = index; fill < next; fill++) lines[fill] = { ...lines[fill], mark: lines[next].mark };
+      }
+      index = next;
+    }
     return { ...song, lines };
   }
 
@@ -350,8 +484,8 @@ const ChordSheet = (() => {
     return value;
   }
 
-  function readBlock(rows) {
-    if (!Array.isArray(rows) || !rows.length || !rows.every(Array.isArray) || !rows.some((row) => row.length)) {
+  function readBlock(rows, maxRows = Infinity) {
+    if (!Array.isArray(rows) || !rows.length || rows.length > maxRows || !rows.every(Array.isArray) || !rows.some((row) => row.length)) {
       throw new Error('A seleção de acordes é inválida.');
     }
     return rows.map((row) => row.map((chord) => validatePlacedChord(chord)));
@@ -375,7 +509,12 @@ const ChordSheet = (() => {
         throw new Error('O projeto contém uma linha inválida.');
       }
       const chords = line.chords.map((chord) => validatePlacedChord(chord, Math.max(line.text.length, 100000)));
-      return { text: line.text, chords };
+      if (line.mark === undefined) return { text: line.text, chords };
+      const look = readMark(line.mark);
+      if (!look || !Number.isSafeInteger(line.mark.id) || line.mark.id < 0) {
+        throw new Error('O projeto contém uma marca inválida.');
+      }
+      return { text: line.text, chords, mark: { id: line.mark.id, ...look } };
     });
     const layout = defaultLayout();
     for (const [key, { min, max }] of Object.entries(layoutFields)) {
@@ -396,22 +535,48 @@ const ChordSheet = (() => {
       }
       return { name: cleanLines(pattern.name).join(' ').trim(), rows: readBlock(pattern.rows) };
     });
-    return rememberChords({ title: cleanLines(data.title).join(' '), font: data.font, layout, lines, library: [...library.values()], patterns });
+    const credits = emptyCredits();
+    for (const key of creditFields) {
+      if (typeof data.credits?.[key] === 'string') credits[key] = oneLine(data.credits[key], creditLength);
+    }
+    return rememberChords({ title: oneLine(data.title, titleLength), credits, font: data.font, layout, lines: normalizeMarks(lines), library: [...library.values()], patterns });
   }
 
   function readChordPro(source) {
     const song = empty();
     song.lines = [];
+    let mark = null;
+    let markId = 0;
     for (const raw of cleanLines(source)) {
+      const markStart = raw.match(/^\s*\{start_of_mark(?:_(bracket|brace|arrow_down|arrow_up))?(?:_(top|bottom|left|right))?(?::\s*(.*?))?\s*\}\s*$/i);
+      if (markStart) {
+        const look = readMark({
+          text: markStart[3] || '',
+          shape: (markStart[1] || 'line').toLowerCase().replaceAll('_', '-'),
+          place: (markStart[2] || 'top').toLowerCase()
+        });
+        mark = look && { id: markId++, ...look };
+        continue;
+      }
+      if (/^\s*\{end_of_mark(?:_[a-z_]+)?\s*\}\s*$/i.test(raw)) {
+        mark = null;
+        continue;
+      }
       const title = raw.match(/^\s*\{(?:title|t):\s*(.*?)\s*\}\s*$/i);
       if (title) {
-        song.title = title[1];
+        song.title = oneLine(title[1], titleLength);
+        continue;
+      }
+      const credit = raw.match(/^\s*\{(artist|composer|lyricist):\s*(.*?)\s*\}\s*$/i);
+      if (credit) {
+        const key = credit[1].toLowerCase();
+        song.credits[key] = oneLine(song.credits[key] ? song.credits[key] + ', ' + credit[2] : credit[2], creditLength);
         continue;
       }
       if (/^\s*(?:\{[^}]+\}|#.*)\s*$/.test(raw)) continue;
       const line = blankLine();
       let offset = 0;
-      for (const match of raw.matchAll(/\\([\\[\]])|\[((?:\\.|[^\\\]])+)\]/g)) {
+      for (const match of raw.matchAll(/\\([\\[\]#{])|\[((?:\\.|[^\\\]])+)\]/g)) {
         line.text += raw.slice(offset, match.index);
         const chord = match[2] && namedChord(match[2].replace(/\\([\\[\]])/g, '$1'));
         if (chord) line.chords.push({ ...chord, at: line.text.length });
@@ -419,7 +584,7 @@ const ChordSheet = (() => {
         offset = match.index + match[0].length;
       }
       line.text += raw.slice(offset);
-      song.lines.push(line);
+      song.lines.push(mark ? { ...line, mark } : line);
     }
     if (!song.lines.length) song.lines.push(blankLine());
     return rememberChords(song);
@@ -429,9 +594,18 @@ const ChordSheet = (() => {
     return line.chords.toSorted((first, second) => first.at - second.at);
   }
 
+  // The artist on one line, then who wrote the music and the lyrics.
+  function creditLines({ artist, composer, lyricist }) {
+    const [music, words] = [composer.trim(), lyricist.trim()];
+    const authors = music && music === words
+      ? 'Letra e música: ' + music
+      : [music && 'Música: ' + music, words && 'Letra: ' + words].filter(Boolean).join(' · ');
+    return [artist.trim(), authors].filter(Boolean);
+  }
+
   function writeChordPro(song) {
     const escape = (text) => text.replace(/[\\[\]]/g, '\\$&');
-    const lines = song.lines.map((line) => {
+    const lines = song.lines.flatMap((line, index) => {
       let text = '';
       let offset = 0;
       for (const chord of sortedChords(line)) {
@@ -440,13 +614,26 @@ const ChordSheet = (() => {
         text += '[' + escape(chordName(chord)) + ']';
         offset = chord.at;
       }
-      return text + escape(line.text.slice(offset));
+      // A lyric that starts like a comment or a directive is escaped so it reads back as lyric.
+      const lyric = (text + escape(line.text.slice(offset))).replace(/^(\s*)([#{])/, '$1\\$2');
+      // A mark is written as a custom ChordPro section named after its shape
+      // and the place of its note, with the note as its label.
+      if (!line.mark) return [lyric];
+      const { id, text: note, shape, place } = line.mark;
+      const section = 'mark' + (shape === 'line' ? '' : '_' + shape.replaceAll('-', '_')) + (place === 'top' ? '' : '_' + place);
+      return [
+        ...(song.lines[index - 1]?.mark?.id !== id ? ['{start_of_' + section + (note ? ': ' + note : '') + '}'] : []),
+        lyric,
+        ...(song.lines[index + 1]?.mark?.id !== id ? ['{end_of_' + section + '}'] : [])
+      ];
     });
-    return [...(song.title ? ['{title: ' + song.title + '}'] : []), ...lines].join('\n');
+    const credits = creditFields.filter((key) => song.credits[key].trim())
+      .map((key) => '{' + key + ': ' + song.credits[key].trim() + '}');
+    return [...(song.title ? ['{title: ' + song.title + '}'] : []), ...credits, ...lines].join('\n');
   }
 
   function writePlain(song) {
-    const lines = song.lines.flatMap((line) => {
+    const lines = song.lines.flatMap((line, index) => {
       function expandTabs(text) {
         let result = '';
         let column = 0;
@@ -471,12 +658,21 @@ const ChordSheet = (() => {
         track.text += ' '.repeat(at - track.end) + name;
         track.end = at + Array.from(name).length;
       }
-      return [...tracks.map((track) => track.text), expandTabs(line.text)[0]];
+      const rows = [...tracks.map((track) => track.text), expandTabs(line.text)[0]];
+      if (!line.mark) return rows;
+      // A mark becomes a bar down the left of its lines. Its note goes under
+      // the last line when it is placed below, and above the first otherwise.
+      const { id, text: note, place } = line.mark;
+      const edge = place === 'bottom' ? song.lines[index + 1]?.mark?.id !== id : song.lines[index - 1]?.mark?.id !== id;
+      const noteRow = edge && note ? ['| ' + note] : [];
+      const marked = rows.map((row) => ('| ' + row).trimEnd());
+      return place === 'bottom' ? [...marked, ...noteRow] : [...noteRow, ...marked];
     });
-    return [...(song.title ? [song.title, ''] : []), ...lines].join('\n');
+    const heading = [song.title, ...creditLines(song.credits)].filter((text) => text.trim());
+    return [...(heading.length ? [...heading, ''] : []), ...lines].join('\n');
   }
 
-  return { roots, qualities, layoutFields, colorFields, choiceFields, empty, blankLine, cleanLines, parseChord, namedChord, chordName, rememberChords, transpose, editLine, insertLines, joinLines, editLyrics, chordBlock, pasteBlock, removeChordGroup, repeatGroups, removeChords, setRepeat, clearRepeat, withoutRepeat, readBlock, projectText, readProject, readChordPro, writeChordPro, writePlain };
+  return { roots, qualities, layoutFields, colorFields, choiceFields, creditFields, titleLength, creditLength, noteLength, noteSize, markShapes, notePlaces, markPath, creditLines, markRuns, setMark, removeMark, empty, blankLine, cleanLines, parseChord, namedChord, chordName, rememberChords, transpose, editLine, insertLines, joinLines, editLyrics, chordBlock, pasteBlock, removeChordGroup, repeatGroups, removeChords, setRepeat, clearRepeat, withoutRepeat, readBlock, projectText, readProject, readChordPro, writeChordPro, writePlain };
 })();
 
 if (typeof module !== 'undefined') module.exports = ChordSheet;
