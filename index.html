@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#121216" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <script>try { const theme = localStorage.getItem('chorddrop.theme'); if (theme) document.documentElement.dataset.theme = theme; } catch {}</script>
   <title>ChordDrop</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23673855'/%3E%3Cpath d='M13 22a3 3 0 1 1-2-2.8V9l10-2v11a3 3 0 1 1-2-2.8V10.4l-6 1.2z' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%231d50f2'/%3E%3Cpath d='M13 22a3 3 0 1 1-2-2.8V9l10-2v11a3 3 0 1 1-2-2.8V10.4l-6 1.2z' fill='%23fff'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style3.css">
   <style id="print-format"></style>
   <script src="song.js" defer></script>
@@ -17,7 +17,7 @@
   <header class="topbar">
     <div class="topbar-inner">
       <h1 class="brand">
-        <svg class="brand-mark" aria-hidden="true" viewBox="0 0 32 32"><rect width="32" height="32" rx="8"/><path d="M13 22a3 3 0 1 1-2-2.8V9l10-2v11a3 3 0 1 1-2-2.8V10.4l-6 1.2z"/></svg>
+        <svg class="brand-mark" aria-hidden="true" viewBox="0 0 32 32"><rect width="32" height="32" rx="5"/><path d="M13 22a3 3 0 1 1-2-2.8V9l10-2v11a3 3 0 1 1-2-2.8V10.4l-6 1.2z"/></svg>
         <span>Chord<b>Drop</b></span>
       </h1>
       <nav class="file-actions" aria-label="Ficheiro">
@@ -31,7 +31,9 @@
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></svg><span>Guardar</span>
         </button>
         <details class="export-menu" id="export-menu">
-          <summary class="ghost">Exportar</summary>
+          <summary class="ghost icon-action">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4M5 14v6h14v-6"/></svg><span>Exportar</span>
+          </summary>
           <div class="export-options">
             <button type="button" data-export="chordpro">ChordPro <small>.cho</small></button>
             <button type="button" data-export="text">Texto <small>.txt</small></button>
@@ -71,7 +73,7 @@
           <button id="move-chord" type="button">Mover</button>
           <button id="remove-chord" class="danger" type="button">Remover</button>
         </div>
-        <p class="placement-help" id="placement-help">Clica por cima da letra para colocar o acorde.</p>
+        <p class="placement-help" id="placement-help">Clica por cima da letra ou usa Ctrl+Enter.</p>
       </section>
 
       <section class="tool-section library-tools" aria-labelledby="library-heading">
@@ -274,6 +276,13 @@
             </details>
           </div>
         </div>
+        <div class="placement-banner" id="placement-banner" hidden>
+          <p role="status">
+            <strong id="placement-chord"></strong>
+            <span>Escolhe uma posição acima da letra.</span>
+          </p>
+          <button id="cancel-placement" type="button">Cancelar</button>
+        </div>
       </div>
 
       <div class="paper" id="paper">
@@ -329,7 +338,9 @@
           </div>
         </div>
         <div class="pdf-layout">
-          <aside class="pdf-settings" id="pdf-settings" aria-label="Formatação do PDF"></aside>
+          <details class="pdf-settings" id="pdf-settings" aria-label="Formatação do PDF" open>
+            <summary>Formatação do PDF</summary>
+          </details>
           <div class="pdf-stage">
             <p class="pdf-warning" id="pdf-warning" role="status" hidden>Há linhas mais largas do que a folha. Reduz o tamanho da letra ou a margem, ou divide essas linhas.</p>
             <div class="pdf-viewport" id="pdf-viewport"><div class="pdf-pages" id="pdf-pages"></div></div>

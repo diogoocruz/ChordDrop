@@ -3,64 +3,100 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Instruções · ChordDrop</title>
+  <title>Instruções e atalhos · ChordDrop</title>
   <script>try { const theme = localStorage.getItem('chorddrop.theme'); if (theme) document.documentElement.dataset.theme = theme; } catch {}</script>
   <link rel="stylesheet" href="../style3.css">
   <link rel="stylesheet" href="style_inst.css">
 </head>
 <body>
   <main class="guide">
-    <a href="../index.html">Voltar ao editor</a>
-    <h1>Instruções</h1>
+    <header class="guide-header">
+      <a class="icon-action" href="../index.html">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></svg>Voltar ao editor
+      </a>
+      <h1>Instruções e atalhos</h1>
+      <nav class="guide-nav" aria-label="Nesta página">
+        <a href="#criar">Criar uma cifra</a>
+        <a href="#reutilizar">Reutilizar e marcar</a>
+        <a href="#guardar">Guardar e exportar</a>
+        <a href="#atalhos">Atalhos</a>
+      </nav>
+    </header>
 
-    <h2>Escrever a letra</h2>
-    <p>Escreve o título e cola ou escreve a letra na folha. Usa Enter para criar uma linha. Usa Backspace no início de uma linha para a juntar à anterior.</p>
+    <section id="criar">
+      <h2>Criar uma cifra</h2>
+      <ol class="guide-flow" role="list">
+        <li><div><strong>Escreve a letra</strong><p>Dá um título à cifra. Usa <b>Editar letra</b> para colar a letra inteira.</p></div></li>
+        <li><div><strong>Escolhe um acorde</strong><p>No telemóvel, abre <b>Ferramentas</b>. Usa Nota, Tipo e Baixo ou escreve o acorde.</p></div></li>
+        <li><div><strong>Coloca-o na folha</strong><p>Usa <b>Colocar acorde</b> e clica ou toca por cima da sílaba.</p></div></li>
+      </ol>
 
-    <p>Por baixo do título podes indicar o <strong>artista</strong> ou banda e quem escreveu a <strong>música</strong> e a <strong>letra</strong>. Aparecem no PDF por baixo do título e são guardados também no ChordPro.</p>
+      <figure class="guide-diagram">
+        <div class="chord-example" aria-hidden="true">
+          <div><b>Am7</b><span>Abro a janela</span></div>
+          <div><b>Fmaj7</b><span>para ouvir o vento</span></div>
+        </div>
+        <figcaption>Neste exemplo, toca <b>Am7</b> em «Abro» e muda para <b>Fmaj7</b> em «para».</figcaption>
+      </figure>
 
-    <h2>Colocar e mover acordes</h2>
-    <p>Escolhe a nota, o tipo e, se precisares, o baixo. Também podes escrever o símbolo em <strong>Ou escreve o acorde</strong>, como <strong>F#m11/C#</strong>.</p>
-    <p>Clica por cima da letra para colocar o acorde ou posiciona o cursor na letra e usa <kbd>Ctrl</kbd> + <kbd>Enter</kbd>. No Mac, usa <kbd>⌘</kbd> + <kbd>Enter</kbd>.</p>
-    <p>Quando dois acordes estão demasiado perto, a letra abre um espaço para que cada acorde fique por cima da sua sílaba, como em <strong>bai - lar</strong>. A letra não é alterada. A linha onde estás a escrever mostra o texto sem espaços até saíres dela.</p>
-    <p>A biblioteca guarda os acordes que já usaste na música. Arrasta um acorde da biblioteca para colocar outra cópia ou clica nele e escolhe a posição.</p>
-    <p>Para editar, clica no acorde e usa <strong>Atualizar acorde</strong>. Podes arrastá-lo, escolher <strong>Mover</strong> ou usar <strong>Remover</strong>. O botão <strong>Anular</strong> recupera a última alteração.</p>
-    <p>Usa <strong>Apagar acordes</strong> para remover acordes com um clique. Também podes selecionar um acorde e premir <kbd>Backspace</kbd> ou <kbd>Delete</kbd>. Para remover uma linha inteira, posiciona o cursor nessa linha e usa <strong>Remover linha</strong> no fundo da folha.</p>
+      <figure class="guide-capture">
+        <a href="editor.webp" aria-label="Ampliar imagem do editor">
+          <img src="editor.webp" width="1100" height="445" loading="lazy" alt="Editor com o botão Colocar acorde ativo e a zona de colocação por cima de cada linha da letra.">
+        </a>
+        <figcaption>Arrasta um acorde para o mover. Clica nele para o atualizar ou remover.</figcaption>
+      </figure>
+    </section>
 
-    <h2>Reutilizar uma secção</h2>
-    <p>Ativa <strong>Selecionar</strong> e arrasta uma caixa na folha ou clica nos acordes. Usa <strong>Copiar</strong> e <strong>Colar</strong> ou guarda a seleção em <strong>Padrões</strong> com um nome como Refrão.</p>
-    <p>Clica no destino ou arrasta o padrão para a folha. Confirma a pré-visualização em <strong>Aplicar</strong>. Se arrastares uma seleção diretamente da folha, a operação move os acordes.</p>
+    <section id="reutilizar">
+      <h2>Reutilizar e marcar</h2>
+      <dl class="guide-tasks">
+        <div><dt>Copiar uma secção</dt><dd>Usa <b>Selecionar</b> e arrasta uma caixa sobre os acordes. Escolhe <b>Copiar</b>, <b>Colar</b>, o destino e depois <b>Aplicar</b>.</dd></div>
+        <div><dt>Guardar uma sequência</dt><dd>Em <b>Padrões</b>, guarda os acordes selecionados. Clica no padrão para o voltar a usar.</dd></div>
+        <div><dt>Mostrar uma repetição</dt><dd>Seleciona os acordes de uma linha. Em <b>Caixa de repetição</b>, escolhe o número de vezes e usa <b>Repetir</b>.</dd></div>
+        <div><dt>Anotar várias linhas</dt><dd>Em <b>Marcas</b>, usa <b>Selecionar linhas</b>, escolhe a forma e escreve uma nota. Confirma em <b>Marcar linhas</b>.</dd></div>
+        <div><dt>Mudar de tom</dt><dd>Usa <b>Transpor</b> para subir ou descer os acordes um semitom de cada vez.</dd></div>
+      </dl>
+    </section>
 
-    <h2>Marcar repetições</h2>
-    <p>Seleciona um ou mais acordes da mesma linha, com um clique ou com <kbd>Shift</kbd> + clique. Em <strong>Caixa de repetição</strong> escolhe quantas vezes se tocam e usa <strong>Repetir</strong>. Os acordes ficam dentro de uma caixa com <strong>×N</strong> ao lado, também no PDF.</p>
-    <p>Para mudar o número, seleciona um acorde da caixa e usa <strong>Atualizar</strong>. <strong>Tirar a caixa</strong> remove-a sem apagar os acordes.</p>
+    <section id="guardar">
+      <h2>Guardar e exportar</h2>
+      <dl class="guide-tasks">
+        <div><dt>Continuar a editar</dt><dd><b>Guardar</b> descarrega um projeto ChordDrop. Usa <b>Abrir</b> para o recuperar.</dd></div>
+        <div><dt>Ajustar a aparência</dt><dd>Em <b>Formatação</b>, podes mudar a fonte, o tamanho e as cores da cifra.</dd></div>
+        <div><dt>Partilhar ou imprimir</dt><dd>Abre <b>Ver PDF</b>, ajusta a margem ou as colunas e usa <b>Descarregar PDF</b> ou <b>Imprimir</b>.</dd></div>
+        <div><dt>Usar noutra aplicação</dt><dd>No menu <b>Exportar</b>, escolhe <b>ChordPro</b> ou <b>Texto</b>.</dd></div>
+      </dl>
 
-    <h2>Marcar linhas com uma nota</h2>
-    <p>Abre <strong>Marcas</strong> no painel da esquerda. Num ecrã largo, o painel passa a ter duas colunas enquanto as marcas estão abertas. Usa <strong>Selecionar linhas</strong> e escolhe as linhas na folha: clica numa linha, arrasta por várias ou usa <kbd>Shift</kbd> + clique. As setas <kbd>↑</kbd> <kbd>↓</kbd> também mudam a seleção, e com <kbd>Shift</kbd> alargam-na.</p>
-    <p>Escolhe a forma — linha, parêntese reto, chaveta, seta para baixo ou seta para cima — e, se quiseres, uma nota como <strong>Repetir duas vezes, a primeira lenta</strong>. Em <strong>Posição da nota</strong> escolhe se a nota fica por cima, por baixo, à esquerda ou à direita das linhas. À direita, a marca passa para depois da letra e vira-se para a nota, como <strong>}</strong>. Usa <strong>Marcar linhas</strong> para pôr a marca ao lado dessas linhas, também no PDF.</p>
-    <p>Enquanto escolhes, a marca aparece logo na folha, a tracejado, tal como vai ficar. Só passa a fazer parte da cifra quando usas <strong>Marcar linhas</strong> ou <strong>Atualizar marca</strong>. <strong>Cancelar</strong> ou <kbd>Esc</kbd> deitam-na fora.</p>
-    <p>Arrasta uma nota na folha para a mover. Em <strong>Rodar a nota</strong> podes pô-la de lado, por exemplo na vertical ao lado de um parêntese. <strong>Virar a forma</strong> vira a chaveta ou o parêntese para o outro lado e <strong>Repor a nota</strong> devolve-a ao sítio dela. Mover a nota de uma marca já guardada fica logo guardado e pode ser anulado com <strong>Anular</strong>.</p>
-    <p>Cada nota tem o seu estilo: <strong>B</strong> para negrito, <em>I</em> para itálico, o tamanho em px e a cor, que também pinta a marca. Deixa o tamanho vazio ou usa <strong>Auto</strong> na cor para seguir os acordes. O exemplo por baixo mostra como fica. No ChordPro só ficam guardados o texto, a forma e a posição; o projeto ChordDrop guarda tudo.</p>
-    <p>Para mudar uma marca, clica na nota na folha ou na lista. Podes escolher outra forma ou outras linhas. <strong>Remover</strong> tira a marca sem mexer na letra.</p>
+      <figure class="guide-capture">
+        <a href="pdf.webp" aria-label="Ampliar imagem da pré-visualização do PDF">
+          <img src="pdf.webp" width="1100" height="460" loading="lazy" alt="Pré-visualização A4 com formatação à esquerda e os botões Imprimir e Descarregar PDF no topo.">
+        </a>
+        <figcaption>Os ajustes são visíveis na página antes de descarregares o PDF.</figcaption>
+      </figure>
+    </section>
 
-    <h2>Ajustar a formatação</h2>
-    <p>Abre <strong>Formatação</strong> para escolher um tema de cores, a fonte, os tamanhos e os espaços. As alterações aparecem enquanto arrastas os controlos.</p>
-    <p>Em <strong>Ver PDF</strong> vês as páginas A4 exatamente como vão ficar, com os mesmos controlos ao lado. Aí também escolhes a margem, o alinhamento do título e a numeração das páginas. Com <strong>Colunas</strong> em <strong>Duas</strong> a cifra ocupa menos páginas.</p>
-    <p>No PDF os espaços <strong>Entre linhas</strong> e <strong>Acorde e letra</strong> podem ficar abaixo de zero para aproximar ainda mais as linhas. No editor ficam no mínimo em zero, para continuares a conseguir clicar nos acordes.</p>
-
-    <h2>Atalhos</h2>
-    <ul class="guide-shortcuts">
-      <li><kbd>F2</kbd> Editar a letra completa</li>
-      <li><kbd>Ctrl</kbd> + <kbd>Enter</kbd> Colocar um acorde no cursor</li>
-      <li><kbd>Shift</kbd> + arrastar Selecionar um grupo de acordes</li>
-      <li><kbd>Ctrl</kbd> + <kbd>C</kbd> Copiar e <kbd>Ctrl</kbd> + <kbd>V</kbd> pré-visualizar a colagem</li>
-      <li><kbd>Ctrl</kbd> + <kbd>Z</kbd> Anular e <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> refazer</li>
-      <li><kbd>Ctrl</kbd> + <kbd>O</kbd> Abrir, <kbd>Ctrl</kbd> + <kbd>S</kbd> guardar e <kbd>Ctrl</kbd> + <kbd>P</kbd> ver o PDF</li>
-      <li><kbd>Esc</kbd> Cancelar ou fechar</li>
-    </ul>
-    <p>No Mac, usa <kbd>⌘</kbd> em vez de <kbd>Ctrl</kbd>.</p>
-
-    <h2>Guardar a cifra</h2>
-    <p>Usa <strong>Guardar</strong> para descarregar um projeto editável. O menu <strong>Exportar</strong> tem opções para ChordPro, texto e PDF em A4. Em <strong>Descarregar PDF</strong> recebes o ficheiro diretamente, sem o endereço da página nem a data que o navegador acrescenta ao imprimir. Também podes abrir projetos, letras TXT e ficheiros HTML guardados na versão anterior do ChordDrop.</p>
+    <section id="atalhos">
+      <h2 id="atalhos-titulo">Atalhos</h2>
+      <p id="shortcut-note">No Mac, usa <kbd>⌘</kbd> em vez de <kbd>Ctrl</kbd>.</p>
+      <table class="guide-shortcuts" aria-labelledby="atalhos-titulo" aria-describedby="shortcut-note">
+        <thead><tr><th scope="col">Ação</th><th scope="col">Atalho</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Editar a letra inteira</th><td><kbd>F2</kbd></td></tr>
+          <tr><th scope="row">Criar uma linha na letra</th><td><kbd>Enter</kbd></td></tr>
+          <tr><th scope="row">Colocar um acorde no cursor</th><td><kbd>Ctrl</kbd> + <kbd>Enter</kbd></td></tr>
+          <tr><th scope="row">Selecionar um grupo de acordes</th><td><kbd>Shift</kbd> + arrastar</td></tr>
+          <tr><th scope="row">Apagar o acorde em foco</th><td><kbd>Delete</kbd> / <kbd>Backspace</kbd></td></tr>
+          <tr><th scope="row">Copiar os acordes selecionados</th><td><kbd>Ctrl</kbd> + <kbd>C</kbd></td></tr>
+          <tr><th scope="row">Pré-visualizar a colagem de acordes</th><td><kbd>Ctrl</kbd> + <kbd>V</kbd></td></tr>
+          <tr><th scope="row">Anular</th><td><kbd>Ctrl</kbd> + <kbd>Z</kbd></td></tr>
+          <tr><th scope="row">Refazer</th><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd></td></tr>
+          <tr><th scope="row">Abrir ficheiro</th><td><kbd>Ctrl</kbd> + <kbd>O</kbd></td></tr>
+          <tr><th scope="row">Guardar projeto</th><td><kbd>Ctrl</kbd> + <kbd>S</kbd></td></tr>
+          <tr><th scope="row">Ver a pré-visualização do PDF</th><td><kbd>Ctrl</kbd> + <kbd>P</kbd></td></tr>
+          <tr><th scope="row">Cancelar ou fechar</th><td><kbd>Esc</kbd></td></tr>
+        </tbody>
+      </table>
+    </section>
   </main>
 </body>
 </html>

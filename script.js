@@ -13,6 +13,9 @@
   const place = byId('place-chord');
   const library = byId('chord-library');
   const help = byId('placement-help');
+  const placementBanner = byId('placement-banner');
+  const placementChord = byId('placement-chord');
+  const cancelPlacement = byId('cancel-placement');
   const status = byId('editor-status');
   const fileInput = byId('file-input');
   const exportMenu = byId('export-menu');
@@ -50,9 +53,11 @@
   const svgNs = 'http://www.w3.org/2000/svg';
   const repeatLabel = (times) => '×' + times;
   const pdfPreview = byId('pdf-preview');
+  const pdfSettings = byId('pdf-settings');
   const pdfViewport = byId('pdf-viewport');
   const pdfPages = byId('pdf-pages');
   const tools = document.querySelector('.tools');
+  const narrowLayout = matchMedia('(max-width: 760px)');
   const storageKey = 'chorddrop.draft.v1';
   const blockMime = 'application/x-chorddrop-chords';
   const range = document.createRange();
@@ -233,14 +238,17 @@
     place.textContent = selected ? 'Atualizar acorde' : 'Colocar acorde';
     place.setAttribute('aria-pressed', String(placement?.kind === 'add'));
     byId('move-chord').setAttribute('aria-pressed', String(placement?.kind === 'move'));
-    lines.toggleAttribute('data-mode', Boolean(placement));
+    const placing = Boolean(placement);
+    lines.toggleAttribute('data-mode', placing);
+    placementBanner.hidden = !placing;
+    help.hidden = placing;
     if (placement) {
-      help.textContent = model.chordName(placement.chord) +
-        ' · Clica numa faixa ou posiciona o cursor na letra e usa Ctrl+Enter.';
-    } else if (selected) {
-      help.textContent = 'Edita o acorde selecionado, move-o ou remove-o.';
+      const action = placement.kind === 'move' ? 'Mover ' : 'Colocar ';
+      placementChord.textContent = action + model.chordName(placement.chord);
     } else {
-      help.textContent = 'Clica por cima da letra para colocar o acorde.';
+      help.textContent = selected
+        ? 'Edita o acorde selecionado, move-o ou remove-o.'
+        : 'Clica por cima da letra ou usa Ctrl+Enter.';
     }
     updateSelectionTools();
   }
@@ -364,7 +372,7 @@
     eraseMode = false;
     // Picking lines ends too. The lines of a mark being edited stay selected,
     // and a new mark that was only being drafted leaves the sheet.
-    const hadDraft = Boolean(drawn.draft);
+    const hadDraft = drawn.draft !== null;
     lineMode = false;
     lineDrag = null;
     if (editingMark === null) lineSelection = null;
@@ -966,7 +974,8 @@
     document.body.toggleAttribute('data-preview-pdf', active);
     if (active) {
       formatMenu.open = false;
-      byId('pdf-settings').append(formatPanel);
+      pdfSettings.open = !narrowLayout.matches;
+      pdfSettings.append(formatPanel);
       render();
       window.scrollTo(0, 0);
       byId('close-pdf').focus({ preventScroll: true });
@@ -1137,6 +1146,9 @@
   }
 
   new ResizeObserver(scalePdf).observe(pdfViewport);
+  narrowLayout.addEventListener('change', () => {
+    if (!pdfPreview.hidden) pdfSettings.open = !narrowLayout.matches;
+  });
   byId('close-pdf').addEventListener('click', () => setPdfMode(false));
   byId('open-pdf').addEventListener('click', () => setPdfMode(true));
   byId('download-pdf').addEventListener('click', downloadPdf);
@@ -1581,7 +1593,7 @@
     byId('mark-cancel').hidden = false;
     renderMarks();
     showDraft();
-    if (matchMedia('(max-width: 760px)').matches) expandMobileTools(true);
+    if (narrowLayout.matches) expandMobileTools(true);
     markText.focus({ preventScroll: true });
   }
 
@@ -1933,6 +1945,11 @@
     byId('toggle-tools').setAttribute('aria-expanded', String(active));
   }
   byId('toggle-tools').addEventListener('click', () => expandMobileTools(!tools.hasAttribute('data-expanded')));
+  cancelPlacement.addEventListener('click', () => {
+    clearSelection();
+    const collapsed = narrowLayout.matches && !tools.hasAttribute('data-expanded');
+    (collapsed ? byId('toggle-tools') : place).focus({ preventScroll: true });
+  });
   byId('add-line').addEventListener('click', addLine);
   byId('remove-line').addEventListener('click', () => {
     const index = Math.min(insertionPoint.line, song.lines.length - 1);
@@ -1989,7 +2006,7 @@
     if (event.key === 'Enter') place.click();
   });
 
-  place.addEventListener('click', () => {
+  place.addEventListener('click', (event) => {
     const chord = currentChord();
     if (!chord) {
       message('Escreve um símbolo de acorde válido.', true);
@@ -2003,7 +2020,10 @@
     }
     placement = placement?.kind === 'add' ? null : { kind: 'add', chord };
     updateTools();
-    if (placement && matchMedia('(max-width: 760px)').matches) expandMobileTools(false);
+    if (placement && narrowLayout.matches) {
+      expandMobileTools(false);
+      if (!event.detail) cancelPlacement.focus({ preventScroll: true });
+    }
   });
   byId('move-chord').addEventListener('click', () => {
     if (!selected) return;
