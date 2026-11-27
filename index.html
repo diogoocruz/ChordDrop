@@ -1,80 +1,278 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-PT">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121216" media="(prefers-color-scheme: dark)">
+  <script>try { const theme = localStorage.getItem('chorddrop.theme'); if (theme) document.documentElement.dataset.theme = theme; } catch {}</script>
   <title>ChordDrop</title>
-
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23673855'/%3E%3Cpath d='M13 22a3 3 0 1 1-2-2.8V9l10-2v11a3 3 0 1 1-2-2.8V10.4l-6 1.2z' fill='%23fff'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style3.css">
-  <link rel="stylesheet" href="https://unpkg.com/chota@latest">
-  <link rel="stylesheet" href="ce.css">
-
-
+  <style id="print-format"></style>
+  <script src="song.js" defer></script>
+  <script src="script.js" defer></script>
 </head>
 <body>
-  <header style="text-align: center;"><h1>ChordDrop</h1>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <h1 class="brand">
+        <svg class="brand-mark" aria-hidden="true" viewBox="0 0 32 32"><rect width="32" height="32" rx="8"/><path d="M13 22a3 3 0 1 1-2-2.8V9l10-2v11a3 3 0 1 1-2-2.8V10.4l-6 1.2z"/></svg>
+        <span>Chord<b>Drop</b></span>
+      </h1>
+      <nav class="file-actions" aria-label="Ficheiro">
+        <button class="ghost icon-action" id="new-song" type="button">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 11v6m-3-3h6"/></svg><span>Novo</span>
+        </button>
+        <button class="ghost icon-action" id="open-song" type="button" title="Ctrl+O">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h7l2 2h9l-3 10H3zM3 7V5h7l2 2h7v2"/></svg><span>Abrir</span>
+        </button>
+        <button class="ghost icon-action" id="save-song" type="button" title="Ctrl+S">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></svg><span>Guardar</span>
+        </button>
+        <details class="export-menu" id="export-menu">
+          <summary class="ghost">Exportar</summary>
+          <div class="export-options">
+            <button type="button" data-export="chordpro">ChordPro <small>.cho</small></button>
+            <button type="button" data-export="text">Texto <small>.txt</small></button>
+            <button type="button" data-export="print">PDF <small>A4</small></button>
+          </div>
+        </details>
+        <button class="ghost icon-action" id="theme-toggle" type="button">
+          <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>
+          <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </button>
+        <button class="primary icon-action" id="open-pdf" type="button" title="Ctrl+P">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 14h6m-6 3h4"/></svg>Ver PDF
+        </button>
+        <input id="file-input" type="file" accept=".chorddrop,.json,.cho,.chordpro,.chopro,.pro,.txt,.html,.htm" hidden>
+      </nav>
+    </div>
   </header>
 
-  <div id="inputContainer">
-    <div id="nnn" class="parentinput">
-      <textarea id="inputText" placeholder="Inserir letra para cifrar." class="g1"></textarea>
-      <button onclick="processarTexto()" class="g2">Ok</button>
+  <main class="workspace">
+    <aside class="tools" aria-label="Ferramentas da cifra">
+      <button class="mobile-tools-toggle" id="toggle-tools" type="button" aria-expanded="false">Ferramentas</button>
+      <section class="tool-section chord-tools" aria-labelledby="chord-heading">
+        <h2 id="chord-heading">Acorde</h2>
+        <output class="chord-preview" id="chord-preview" aria-live="polite">C</output>
+        <div class="chord-fields">
+          <label>Nota <select id="chord-root"></select></label>
+          <label>Tipo <select id="chord-quality"></select></label>
+        </div>
+        <label class="bass-field">Baixo <select id="chord-bass"></select></label>
+        <label class="custom-field">Ou escreve o acorde
+          <input id="chord-custom" type="text" placeholder="Ex. C7(b9,#11)/E" autocomplete="off" spellcheck="false" maxlength="80">
+        </label>
+        <button class="primary place-chord" id="place-chord" type="button">Colocar acorde</button>
+        <div class="selection-actions" id="selection-actions" hidden>
+          <button id="move-chord" type="button">Mover</button>
+          <button id="remove-chord" class="danger" type="button">Remover</button>
+        </div>
+        <p class="placement-help" id="placement-help">Escolhe um acorde e clica na faixa por cima da letra para o colocar.</p>
+      </section>
 
-      <select class="g4"id="notes">
-        <option>A</option>
-        <option>Bb</option>
-        <option>B</option>
-        <option>C</option>
-        <option>C#</option>
-        <option>D</option>
-        <option>Eb</option>
-        <option>E</option>
-        <option>F</option>
-        <option>F#</option>
-        <option>G</option>
-        <option>Ab</option>
-      </select>
-      <select class="g5" id="chordTypes">
-        <option>m</option>
-        <option></option>
-        <option>m7</option>
-        <option>maj7</option>
-        <option>7</option>
-        <option>º</option>
-      </select>
-      <button class="g6"onclick="addChord()">Adicionar</button>
-      <button class="g10"onclick="transporCima()">Subir meio tom </button>
-      <button class="g11"onclick="transporBaixo()">Descer meio tom </button>
-      <button class="g12"onclick="printInfo()">PDF</button>
+      <section class="tool-section library-tools" aria-labelledby="library-heading">
+        <h2 id="library-heading">Biblioteca</h2>
+        <p class="library-empty" id="library-empty">Os acordes usados aparecem aqui.</p>
+        <div class="chord-library" id="chord-library" aria-label="Acordes usados"></div>
+      </section>
 
-      <textarea class="g8"id="inputTitulo" placeholder="Inserir título."></textarea>
-      <button class="g9" onclick="processarTitulo()">Ok</button>
-      <div class="g16" id="lixo" ondrop="deleteChord(event)" ondragover="onDragOver(event)">LIXO </div>
-      <button call="g3" onclick="trocarEditando()">Editavel</button>
-      <select placeholder="Font" class="g7" onchange="fontSelect()" id="Font-Select">
-        <option value="" disabled selected>Tipo de Texto</option>
-        <option value="Default">Padrão</option>
-          <option value="Arial" style="font-family: Arial;">Arial</option>
-          <option value="Times New Roman" style="font-family: Times New Roman;">Times New Roman</option>
-          <option value="Courier New" style="font-family: Courier Bew">Courier New</option>
-      </select>
-      <button class="g13" onclick="save()">Salvar</button>
-      <button class="g14" onclick="activateInput()">Abrir</button>
-      <input  class="g15" type="file" id="fileInput" accept=".html" >
+      <section class="tool-section" aria-labelledby="transpose-heading">
+        <h2 id="transpose-heading">Transpor</h2>
+        <div class="transpose-actions segmented">
+          <button type="button" data-transpose="-1" aria-label="Descer um semitom">− ½ tom</button>
+          <button type="button" data-transpose="1" aria-label="Subir um semitom">+ ½ tom</button>
+        </div>
+      </section>
+
+      <section class="tool-section reuse-tools" aria-labelledby="reuse-heading">
+        <h2 id="reuse-heading">Reutilizar</h2>
+        <div class="selection-tools" aria-label="Seleção de acordes">
+          <button id="select-chords" type="button" title="Shift + arrastar na folha" aria-pressed="false">Selecionar</button>
+          <button class="icon-action" id="copy-chords" type="button" title="Ctrl+C" disabled>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Copiar
+          </button>
+          <button class="icon-action" id="paste-chords" type="button" title="Ctrl+V" disabled>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3"/><rect x="8" y="3" width="8" height="5" rx="1"/><path d="M8 13h8m-8 4h6"/></svg>Colar
+          </button>
+          <button id="erase-chords" type="button" title="Seleciona um acorde e usa Backspace ou Delete" aria-pressed="false">Apagar</button>
+          <span id="selection-count" class="selection-count" aria-live="polite"></span>
+        </div>
+        <div class="repeat-tools" id="repeat-tools" hidden>
+          <span class="repeat-title" id="repeat-title">Caixa de repetição</span>
+          <div class="repeat-row">
+            <div class="repeat-stepper segmented" role="group" aria-labelledby="repeat-title">
+              <button type="button" id="repeat-less" aria-label="Menos uma vez">−</button>
+              <label class="sr-only" for="repeat-times">Número de vezes</label>
+              <input type="number" id="repeat-times" min="2" max="99" step="1" value="2" inputmode="numeric">
+              <button type="button" id="repeat-more" aria-label="Mais uma vez">+</button>
+            </div>
+            <button class="primary" id="apply-repeat" type="button">Repetir ×2</button>
+          </div>
+          <button class="ghost clear-repeat" id="clear-repeat" type="button" hidden>Tirar a caixa</button>
+        </div>
+        <details class="pattern-menu" id="pattern-menu">
+          <summary>Padrões</summary>
+          <div class="pattern-options">
+            <form id="pattern-form">
+              <label for="pattern-name">Nome do padrão</label>
+              <div class="pattern-form-fields">
+                <input type="text" id="pattern-name" placeholder="Ex. Refrão" maxlength="60" required>
+                <button type="submit" id="save-pattern">Guardar</button>
+              </div>
+            </form>
+            <p id="pattern-help">Seleciona acordes na folha e guarda-os como padrão.</p>
+            <div class="patterns" id="pattern-list"></div>
+          </div>
+        </details>
+      </section>
+      <div class="paste-preview-tools" id="paste-preview-tools" hidden>
+        <p id="paste-help"></p>
+        <div class="preview-actions">
+          <button class="primary" id="apply-paste" type="button" disabled>Aplicar</button>
+          <button id="cancel-paste" type="button">Cancelar</button>
+        </div>
+      </div>
+
+      <a class="help-link" href="instrucoes/instucoes.html">Instruções e atalhos</a>
+    </aside>
+
+    <section class="editor" aria-label="Editor da cifra">
+      <div class="editor-controls">
+        <div class="editor-toolbar">
+          <div class="history-actions segmented" aria-label="Histórico">
+            <button class="icon-action" id="undo" type="button" title="Anular (Ctrl+Z)">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6 4 11l5 5M4 11h10a5 5 0 0 1 0 10"/></svg><span>Anular</span>
+            </button>
+            <button class="icon-action" id="redo" type="button" title="Refazer (Ctrl+Shift+Z)">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 6 5 5-5 5m5-5H10a5 5 0 0 0 0 10"/></svg><span>Refazer</span>
+            </button>
+          </div>
+          <div class="sheet-options">
+            <button class="icon-action" id="edit-lyrics" type="button" title="F2">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg>Editar letra
+            </button>
+            <details class="format-menu" id="format-menu">
+              <summary>Formatação</summary>
+              <div class="format-panel" id="format-panel">
+                <fieldset class="format-group">
+                  <legend>Cores</legend>
+                  <div class="theme-swatches" id="theme-swatches" aria-label="Temas de cor"></div>
+                  <div class="color-fields">
+                    <label><input type="color" data-color="lyricColor"> Letra</label>
+                    <label><input type="color" data-color="chordColor"> Acordes</label>
+                    <label><input type="color" data-color="paperColor"> Papel</label>
+                  </div>
+                </fieldset>
+                <fieldset class="format-group">
+                  <legend>Texto</legend>
+                  <div class="segmented font-choice" id="song-font" role="radiogroup" aria-label="Fonte da letra">
+                    <button type="button" role="radio" data-font="mono" class="font-mono">Mono</button>
+                    <button type="button" role="radio" data-font="sans" class="font-sans">Sans</button>
+                    <button type="button" role="radio" data-font="serif" class="font-serif">Serif</button>
+                  </div>
+                  <label class="range-field"><span>Letra</span><output data-unit="px"></output><input type="range" data-layout="lyricSize"></label>
+                  <label class="range-field"><span>Acordes</span><output data-unit="px"></output><input type="range" data-layout="chordSize"></label>
+                  <label class="range-field"><span>Título</span><output data-unit="px"></output><input type="range" data-layout="titleSize"></label>
+                </fieldset>
+                <fieldset class="format-group">
+                  <legend>Espaçamento</legend>
+                  <label class="range-field"><span>Altura da linha</span><output data-unit="%"></output><input type="range" data-layout="lineHeight"></label>
+                  <label class="range-field"><span>Entre linhas</span><output data-unit="px"></output><input type="range" data-layout="lineGap"></label>
+                  <label class="range-field"><span>Acorde e letra</span><output data-unit="px"></output><input type="range" data-layout="chordGap"></label>
+                  <label class="range-field editor-only"><span>Recuo no editor</span><output data-unit="px"></output><input type="range" data-layout="paperPadding"></label>
+                </fieldset>
+                <fieldset class="format-group pdf-only">
+                  <legend>Página</legend>
+                  <label class="range-field"><span>Margem</span><output data-unit="mm"></output><input type="range" data-layout="pageMargin"></label>
+                  <div class="choice-row">
+                    <span id="title-align-label">Título</span>
+                    <div class="segmented" role="radiogroup" aria-labelledby="title-align-label">
+                      <button type="button" role="radio" data-choice="titleAlign" data-value="left">Esquerda</button>
+                      <button type="button" role="radio" data-choice="titleAlign" data-value="center">Centro</button>
+                    </div>
+                  </div>
+                  <label class="switch-field">
+                    <span>Numerar páginas</span>
+                    <input type="checkbox" role="switch" data-choice="pageNumbers">
+                  </label>
+                </fieldset>
+                <button class="ghost reset-format" id="reset-format" type="button">Repor predefinições</button>
+              </div>
+            </details>
+          </div>
+        </div>
+      </div>
+
+      <div class="paper" id="paper">
+        <label class="sr-only" for="song-title">Título da música</label>
+        <input id="song-title" class="song-title" type="text" placeholder="Título da música" autocomplete="off" spellcheck="false">
+        <h2 class="print-title" id="print-title"></h2>
+        <div class="song-scroll">
+          <div class="song-lines" id="song-lines"></div>
+        </div>
+        <div class="line-actions">
+          <button class="add-line" id="add-line" type="button">+ Adicionar linha</button>
+          <button id="remove-line" class="danger" type="button">Remover linha 1</button>
+        </div>
+      </div>
+      <form class="paper lyrics-editor" id="lyrics-editor" hidden>
+        <label for="bulk-lyrics">Editar letra</label>
+        <p id="lyrics-hint">Podes escrever, colar ou copiar a letra. As linhas apagadas que têm acordes ficam como linhas só de acordes.</p>
+        <textarea id="bulk-lyrics" aria-describedby="lyrics-hint" rows="15" placeholder="Cola ou escreve a letra da música"></textarea>
+        <div class="lyrics-actions">
+          <button id="cancel-lyrics" type="button">Cancelar</button>
+          <button class="primary" type="submit">Aplicar alterações</button>
+        </div>
+      </form>
+      <section class="pdf-preview" id="pdf-preview" aria-labelledby="pdf-heading" hidden>
+        <div class="pdf-toolbar" id="pdf-toolbar">
+          <button class="ghost icon-action" id="close-pdf" type="button" title="Esc">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>Voltar à cifra
+          </button>
+          <div class="pdf-heading">
+            <h2 id="pdf-heading">Pré-visualização do PDF</h2>
+            <span id="preview-page-count"></span>
+          </div>
+          <div class="zoom-controls segmented" aria-label="Zoom">
+            <button type="button" id="zoom-out" aria-label="Reduzir">−</button>
+            <button type="button" id="zoom-fit" title="Ajustar à largura">Ajustar</button>
+            <button type="button" id="zoom-in" aria-label="Aumentar">+</button>
+          </div>
+          <div class="pdf-actions">
+            <button class="icon-action" id="print-pdf" type="button" title="Abre o diálogo de impressão do navegador">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 16H4V8h16v8h-3M7 13h10v8H7z"/></svg>Imprimir
+            </button>
+            <button class="primary icon-action" id="download-pdf" type="button">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></svg>Descarregar PDF
+            </button>
+          </div>
+        </div>
+        <div class="pdf-layout">
+          <aside class="pdf-settings" id="pdf-settings" aria-label="Formatação do PDF"></aside>
+          <div class="pdf-stage">
+            <p class="pdf-warning" id="pdf-warning" role="status" hidden>Há linhas mais largas do que a folha. Reduz o tamanho da letra ou a margem, ou divide essas linhas.</p>
+            <div class="pdf-viewport" id="pdf-viewport"><div class="pdf-pages" id="pdf-pages"></div></div>
+          </div>
+        </div>
+      </section>
+      <p class="editor-status" id="editor-status" role="status"></p>
+    </section>
+  </main>
+
+  <template id="line-template">
+    <div class="song-line">
+      <div class="line-body">
+        <div class="chord-track">
+          <button type="button" class="chord-lane"></button>
+          <div class="placed-chords"></div>
+        </div>
+        <input type="text" class="lyric-input" autocomplete="off">
+        <span class="lyric-measure" aria-hidden="true"></span>
+        <div class="print-lyric"></div>
+      </div>
     </div>
-    <div id="armazemdeacordes">
-    <div class="draggable" draggable="false" ondragstart="onDragStart(event)" id="t1"></div></div>
-  </div>
-    <div id="outputContainer">
-      <h2 id="titulo"></h2>
-      <div id="outputImage" ></div>
-    </div>
-  <footer>
-    <a href="https://www.instagram.com/diogoocruz_/">by diogoocruzz</a>
-    <a href="instrucoes/instucoes.html" style="padding-left: 20px;">Instruções</a>
-  </footer>
-
-  <script src="script.js"></script>
+  </template>
 </body>
 </html>
-

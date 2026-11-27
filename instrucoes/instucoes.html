@@ -1,35 +1,55 @@
 <!DOCTYPE html>
-<html lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>ChordDrop</title>
-      
-
-        <link rel="stylesheet" href="https://unpkg.com/chota@latest">
-        <link rel="stylesheet" href="style_inst.css">
-
-      
-    </head>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Instruções · ChordDrop</title>
+  <script>try { const theme = localStorage.getItem('chorddrop.theme'); if (theme) document.documentElement.dataset.theme = theme; } catch {}</script>
+  <link rel="stylesheet" href="../style3.css">
+  <link rel="stylesheet" href="style_inst.css">
+</head>
 <body>
-    <div class="cabecalho">
-        <h1> Instruções - <a href="../index.html">ChordDrop</a></h1>
-        <h2>ChordDrop é um editor de texto que permite a criação de cifras de forma rápida e fácil. </h2>  
-    </div>
-    <div class="corpo">
-        <h3>Como usar:</h3>
-        <ol>
-            <li> Adiciona as letras da música no campo de texto.</li>
-            <li> Clica em ok. A tua letra vai aparecer em baixo com os espaços para arrastares os acordes. <em>Atenção que apesar de conseguires editar a letra linha a linha se clicares na letra que aparece em baixo, ainda não é possível adicionar letra nova.</em></li>
-            <li> Adiciona os acordes que queres (escolhendo a root e o tipo de acorde) nos seletores e clica em adicionar!</li>
-            <li> Os acordes irão aparecer em baixo. Podes pegar e arrastar os acordes para o sítio onde quiseres nos espaços por cima da letra!</li>
-            <li> Se quiseres transpor podes subir/descer o quanto quiseres clicando nos botões.</li>
-            <li> Podes também adicionar o título na caixa de texto indicada para o mesmo e clicando seguidamente em ok.</li>
-            <li> Se o tipo de texto não te agradar, podes sempre selecionar outro na caixa de seleção</li>
-            <li> No final podes salvar o ficheiro clicando no botão "Salvar". Assim, consegues voltar a abrir (no campo "Abrir") e editar a cifra neste site sempre que for necessário</li>
-            <li> Podes também salvar como PDF para imprimires ou partilhares a tua cifra.</li>
-        </ol>
-    </div>
-    <footer>
-        <a href="https://www.instagram.com/diogoocruz_/">by diogoocruz_</a>
-    </footer>
+  <main class="guide">
+    <a href="../index.html">Voltar ao editor</a>
+    <h1>Instruções</h1>
+
+    <h2>Escrever a letra</h2>
+    <p>Escreve o título e cola ou escreve a letra na folha. Usa Enter para criar uma linha. Usa Backspace no início de uma linha para a juntar à anterior.</p>
+
+    <h2>Colocar e mover acordes</h2>
+    <p>Escolhe a nota, o tipo e, se precisares, o baixo. Também podes escrever um símbolo em <strong>Acorde personalizado</strong>, como <strong>F#m11/C#</strong>.</p>
+    <p>Clica na faixa acima da letra para colocar o acorde ou posiciona o cursor na letra e usa <kbd>Ctrl</kbd> + <kbd>Enter</kbd>. No Mac, usa <kbd>⌘</kbd> + <kbd>Enter</kbd>.</p>
+    <p>Quando dois acordes estão demasiado perto, a letra abre um espaço para que cada acorde fique por cima da sua sílaba, como em <strong>bai - lar</strong>. A letra não é alterada. A linha onde estás a escrever mostra o texto sem espaços até saíres dela.</p>
+    <p>A biblioteca guarda os acordes que já usaste na música. Arrasta um acorde da biblioteca para colocar outra cópia ou clica nele e escolhe a posição.</p>
+    <p>Para editar, clica no acorde e usa <strong>Atualizar acorde</strong>. Podes arrastá-lo, escolher <strong>Mover</strong> ou usar <strong>Remover</strong>. O botão <strong>Anular</strong> recupera a última alteração.</p>
+    <p>Usa <strong>Apagar acordes</strong> para remover acordes com um clique. Também podes selecionar um acorde e premir <kbd>Backspace</kbd> ou <kbd>Delete</kbd>. Para remover uma linha inteira, posiciona o cursor nessa linha e usa <strong>Remover linha</strong> no fundo da folha.</p>
+
+    <h2>Reutilizar uma secção</h2>
+    <p>Ativa <strong>Selecionar</strong> e arrasta uma caixa na folha ou clica nos acordes. Usa <strong>Copiar</strong> e <strong>Colar</strong> ou guarda a seleção em <strong>Padrões</strong> com um nome como Refrão.</p>
+    <p>Clica no destino ou arrasta o padrão para a folha. Confirma a pré-visualização em <strong>Aplicar</strong>. Se arrastares uma seleção diretamente da folha, a operação move os acordes.</p>
+
+    <h2>Marcar repetições</h2>
+    <p>Seleciona um ou mais acordes da mesma linha, com um clique ou com <kbd>Shift</kbd> + clique. Em <strong>Caixa de repetição</strong> escolhe quantas vezes se tocam e usa <strong>Repetir</strong>. Os acordes ficam dentro de uma caixa com <strong>×N</strong> ao lado, também no PDF.</p>
+    <p>Para mudar o número, seleciona um acorde da caixa e usa <strong>Atualizar</strong>. <strong>Tirar a caixa</strong> remove-a sem apagar os acordes.</p>
+
+    <h2>Ajustar a formatação</h2>
+    <p>Abre <strong>Formatação</strong> para escolher um tema de cores, a fonte, os tamanhos e os espaços. As alterações aparecem enquanto arrastas os controlos.</p>
+    <p>Em <strong>Ver PDF</strong> vês as páginas A4 exatamente como vão ficar, com os mesmos controlos ao lado. Aí também escolhes a margem, o alinhamento do título e a numeração das páginas.</p>
+
+    <h2>Atalhos</h2>
+    <ul class="guide-shortcuts">
+      <li><kbd>F2</kbd> Editar a letra completa</li>
+      <li><kbd>Ctrl</kbd> + <kbd>Enter</kbd> Colocar um acorde no cursor</li>
+      <li><kbd>Shift</kbd> + arrastar Selecionar um grupo de acordes</li>
+      <li><kbd>Ctrl</kbd> + <kbd>C</kbd> Copiar e <kbd>Ctrl</kbd> + <kbd>V</kbd> pré-visualizar a colagem</li>
+      <li><kbd>Ctrl</kbd> + <kbd>Z</kbd> Anular e <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> refazer</li>
+      <li><kbd>Ctrl</kbd> + <kbd>O</kbd> Abrir, <kbd>Ctrl</kbd> + <kbd>S</kbd> guardar e <kbd>Ctrl</kbd> + <kbd>P</kbd> ver o PDF</li>
+      <li><kbd>Esc</kbd> Cancelar ou fechar</li>
+    </ul>
+    <p>No Mac, usa <kbd>⌘</kbd> em vez de <kbd>Ctrl</kbd>.</p>
+
+    <h2>Guardar a cifra</h2>
+    <p>Usa <strong>Guardar</strong> para descarregar um projeto editável. O menu <strong>Exportar</strong> tem opções para ChordPro, texto e PDF em A4. Em <strong>Descarregar PDF</strong> recebes o ficheiro diretamente, sem o endereço da página nem a data que o navegador acrescenta ao imprimir. Também podes abrir projetos, letras TXT e ficheiros HTML guardados na versão anterior do ChordDrop.</p>
+  </main>
+</body>
+</html>
