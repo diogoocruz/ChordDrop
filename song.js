@@ -39,6 +39,8 @@ const ChordSheet = (() => {
   const markShapes = ['line', 'bracket', 'brace', 'arrow-down', 'arrow-up'];
   const notePlaces = ['top', 'bottom', 'left', 'right'];
   const noteSize = { min: 8, max: 40 };
+  const noteOffset = { min: -400, max: 400 };
+  const noteAngle = { min: -90, max: 90 };
   const oneLine = (text, limit) => Array.from(cleanLines(text).join(' ')).slice(0, limit).join('');
   const emptyCredits = () => Object.fromEntries(creditFields.map((key) => [key, '']));
   const empty = () => ({ title: '', credits: emptyCredits(), font: 'mono', layout: defaultLayout(), lines: [blankLine()], library: [], patterns: [] });
@@ -162,18 +164,23 @@ const ChordSheet = (() => {
 
   // How a mark looks: its note, shape and note position, and the note's own
   // size, weight, slant and colour. A size or colour of null follows the
-  // chords. Returns null when any of it is not valid.
+  // chords. The note can also be moved by dx and dy pixels from its place and
+  // turned by angle degrees, and the shape can be flipped to face the other
+  // way. Returns null when any of it is not valid.
   function readMark(value) {
     const text = typeof value?.text === 'string' ? oneLine(value.text, noteLength).trim() : null;
-    const { shape = 'line', place = 'top', size = null, bold = true, italic = true, color = null } = value || {};
+    const { shape = 'line', place = 'top', size = null, bold = true, italic = true, color = null,
+      dx = 0, dy = 0, angle = 0, flip = false } = value || {};
+    const within = (number, { min, max }) => Number.isInteger(number) && number >= min && number <= max;
     if (text === null || !markShapes.includes(shape) || !notePlaces.includes(place) ||
-        (size !== null && !(Number.isInteger(size) && size >= noteSize.min && size <= noteSize.max)) ||
-        typeof bold !== 'boolean' || typeof italic !== 'boolean' ||
-        (color !== null && !/^#[\da-f]{6}$/i.test(color))) return null;
-    return { text, shape, place, size, bold, italic, color: color && color.toLowerCase() };
+        (size !== null && !within(size, noteSize)) ||
+        typeof bold !== 'boolean' || typeof italic !== 'boolean' || typeof flip !== 'boolean' ||
+        (color !== null && !/^#[\da-f]{6}$/i.test(color)) ||
+        !within(dx, noteOffset) || !within(dy, noteOffset) || !within(angle, noteAngle)) return null;
+    return { text, shape, place, size, bold, italic, color: color && color.toLowerCase(), dx, dy, angle, flip };
   }
 
-  const markKeys = ['id', 'text', 'shape', 'place', 'size', 'bold', 'italic', 'color'];
+  const markKeys = ['id', 'text', 'shape', 'place', 'size', 'bold', 'italic', 'color', 'dx', 'dy', 'angle', 'flip'];
   function sameMark(first, second) {
     return markKeys.every((key) => first[key] === second[key]);
   }
@@ -672,7 +679,7 @@ const ChordSheet = (() => {
     return [...(heading.length ? [...heading, ''] : []), ...lines].join('\n');
   }
 
-  return { roots, qualities, layoutFields, colorFields, choiceFields, creditFields, titleLength, creditLength, noteLength, noteSize, markShapes, notePlaces, markPath, creditLines, markRuns, setMark, removeMark, empty, blankLine, cleanLines, parseChord, namedChord, chordName, rememberChords, transpose, editLine, insertLines, joinLines, editLyrics, chordBlock, pasteBlock, removeChordGroup, repeatGroups, removeChords, setRepeat, clearRepeat, withoutRepeat, readBlock, projectText, readProject, readChordPro, writeChordPro, writePlain };
+  return { roots, qualities, layoutFields, colorFields, choiceFields, creditFields, titleLength, creditLength, noteLength, noteSize, noteOffset, noteAngle, markShapes, notePlaces, markPath, creditLines, markRuns, setMark, removeMark, empty, blankLine, cleanLines, parseChord, namedChord, chordName, rememberChords, transpose, editLine, insertLines, joinLines, editLyrics, chordBlock, pasteBlock, removeChordGroup, repeatGroups, removeChords, setRepeat, clearRepeat, withoutRepeat, readBlock, projectText, readProject, readChordPro, writeChordPro, writePlain };
 })();
 
 if (typeof module !== 'undefined') module.exports = ChordSheet;

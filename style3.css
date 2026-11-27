@@ -411,6 +411,13 @@ select:hover { border-color: var(--border-strong); }
 .mark-color-reset { min-height: 2.25rem; padding-inline: .5rem; font-size: .8125rem; }
 .mark-color-reset[aria-pressed="true"] { color: var(--accent-strong); }
 .mark-preview { min-height: 1.5rem; margin: 0; padding: .375rem .5rem; overflow: hidden; border-radius: var(--radius); background: var(--sheet-paper, #fff); white-space: nowrap; text-overflow: ellipsis; }
+.mark-transform { display: grid; gap: .375rem; }
+.mark-angle { display: grid; grid-template-columns: auto minmax(0, 1fr) 2.75rem; align-items: center; gap: .5rem; color: var(--muted); font-size: .75rem; font-weight: 600; }
+.mark-angle output { color: var(--ink); font-size: .8125rem; font-variant-numeric: tabular-nums; text-align: right; }
+.mark-transform-actions { display: flex; gap: .375rem; }
+.mark-transform-actions > button { flex: 1; min-height: 2rem; padding-inline: .5rem; font-size: .8125rem; }
+#mark-flip[aria-pressed="true"] { color: var(--accent-strong); background: var(--accent-wash); }
+.mark-hint { margin: 0; color: var(--muted); font-size: .75rem; }
 .mark-place { display: grid; gap: .2rem; color: var(--muted); font-size: .75rem; font-weight: 600; }
 .mark-place .segmented { display: flex; }
 .mark-place .segmented > button { flex: 1; min-height: 2rem; padding-inline: .25rem; font-size: .8125rem; }
@@ -737,8 +744,14 @@ input[type="color"]::-moz-color-swatch { border: 0; border-radius: 50%; }
   color: var(--sheet-chord, var(--accent));
   font: italic 600 max(11px, calc(var(--chord-size, 14px) * .85)) / 1.3 Arial, Helvetica, sans-serif;
 }
-#song-lines .mark-note { width: fit-content; cursor: pointer; }
+#song-lines .mark-note { width: fit-content; cursor: grab; touch-action: none; user-select: none; }
+#song-lines .mark-note:active { cursor: grabbing; }
 #song-lines .mark-note:hover { text-decoration: underline; }
+/* A turned note keeps to one line and turns around its centre. */
+.mark-note[data-rotated] { white-space: nowrap; }
+/* The mark being made or changed shows dashed until it is confirmed. */
+#song-lines .mark-note.is-draft { outline: 1px dashed currentColor; outline-offset: 2px; border-radius: 2px; }
+#song-lines .mark-shape.is-draft path { stroke-dasharray: 4 3; }
 /* A mark has the room on the left of its lines for its shape, which is drawn
    once over the whole run of lines. */
 .song-line[data-mark] { position: relative; padding-left: 16px; }

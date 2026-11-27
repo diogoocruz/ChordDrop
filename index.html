@@ -162,6 +162,18 @@
             <button type="button" class="ghost mark-color-reset" id="mark-color-reset" title="Usar a cor dos acordes">Auto</button>
           </div>
           <div class="mark-preview mark-note" id="mark-preview" aria-hidden="true"></div>
+          <div class="mark-transform">
+            <label class="mark-angle">
+              <span>Rodar a nota</span>
+              <input type="range" id="mark-angle" min="-90" max="90" step="5" value="0">
+              <output id="mark-angle-value">0°</output>
+            </label>
+            <div class="mark-transform-actions">
+              <button type="button" id="mark-flip" aria-pressed="false" title="Vira a forma para o outro lado">Virar a forma</button>
+              <button type="button" class="ghost" id="mark-reset-offset" title="Põe a nota de volta no sítio dela" disabled>Repor a nota</button>
+            </div>
+            <p class="mark-hint">Arrasta a nota na folha para a mover.</p>
+          </div>
           <div class="mark-place">
             <span id="mark-place-label">Posição da nota</span>
             <div class="segmented" id="mark-places" role="radiogroup" aria-labelledby="mark-place-label">

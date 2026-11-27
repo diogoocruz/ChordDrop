@@ -362,14 +362,16 @@
     groupSelection = [];
     selectionMode = false;
     eraseMode = false;
-    // Picking lines ends too. The lines of a mark being edited stay selected.
+    // Picking lines ends too. The lines of a mark being edited stay selected,
+    // and a new mark that was only being drafted leaves the sheet.
+    const hadDraft = Boolean(drawn.draft);
     lineMode = false;
     lineDrag = null;
     if (editingMark === null) lineSelection = null;
     paintLineSelection();
     endMarquee();
     endDrag();
-    if (hadPreview) render();
+    if (hadPreview || (hadDraft && !lineSelection)) render();
     else updateTools();
     for (const button of lines.querySelectorAll('.placed-chord[aria-pressed="true"]')) {
       button.setAttribute('aria-pressed', 'false');
@@ -451,14 +453,67 @@
     note.style.color = color || '';
   }
 
+  // Moves and turns a note from where its position puts it. A turned note
+  // keeps to one line, so the PDF can draw it as one turned line of text.
+  function placeNote(note, { dx, dy, angle }) {
+    note.style.translate = dx || dy ? dx + 'px ' + dy + 'px' : '';
+    note.style.rotate = angle ? angle + 'deg' : '';
+    note.toggleAttribute('data-rotated', Boolean(angle));
+  }
+
   function markNote(mark) {
     const note = document.createElement('span');
     note.className = 'mark-note';
     note.dataset.editMark = mark.id;
-    note.title = 'Editar marca';
+    note.title = 'Arrasta para mover · clica para editar';
     note.textContent = mark.text;
+    note.classList.toggle('is-draft', mark.id === drawn.draft);
     styleNote(note, mark);
+    placeNote(note, mark);
     return note;
+  }
+
+  // The marks as drawn. While a mark is being made or changed, the sheet
+  // shows it as it will be, from the lines picked and the look in the panel,
+  // before it is confirmed. draft is the id of that mark. The PDF never shows
+  // a draft.
+  let drawn = { song: null, draft: null };
+  let printing = false;
+  function draftMarks() {
+    const range = lineSelection && selectedLineRange();
+    if (!range || printing || byId('mark-body').hidden || !pdfPreview.hidden) return { song, draft: null };
+    try {
+      const next = model.setMark(song, range.from, range.to, markLook(), editingMark ?? undefined);
+      return { song: next, draft: next.lines[range.from].mark.id };
+    } catch {
+      return { song, draft: null };
+    }
+  }
+
+  function shownLines() {
+    return drawn.song?.lines.length === song.lines.length ? drawn.song.lines : song.lines;
+  }
+
+  function shownMark(index) {
+    return shownLines()[index]?.mark;
+  }
+
+  // Printing the editor from the browser shows the song without a draft.
+  window.addEventListener('beforeprint', () => {
+    printing = true;
+    if (drawn.draft !== null) render();
+  });
+  window.addEventListener('afterprint', () => {
+    printing = false;
+    if (lineSelection) render();
+  });
+
+  // Redraws the sheet once the panel settles, so the draft follows each change.
+  let draftFrame = 0;
+  function showDraft() {
+    paintLineSelection();
+    cancelAnimationFrame(draftFrame);
+    draftFrame = requestAnimationFrame(render);
   }
 
   // Draws one shape beside each run of marked rows in the container. The shape
@@ -479,7 +534,7 @@
       else runs.push({ id, first: row, last: row });
     }
     for (const { first, last } of runs) {
-      const mark = song.lines[Number(first.dataset.line)]?.mark;
+      const mark = shownMark(Number(first.dataset.line));
       if (!mark) continue;
       const { shape, place } = mark;
       // Only the run's first line carries the note, so a run continued in another column has none.
@@ -500,11 +555,13 @@
       const element = document.createElement('span');
       element.className = 'mark-shape';
       element.dataset.shape = shape;
-      element.toggleAttribute('data-mirrored', onRight);
+      // A shape faces its note on the right, unless it is flipped.
+      element.toggleAttribute('data-mirrored', onRight !== mark.flip);
+      element.classList.toggle('is-draft', mark.id === drawn.draft);
       element.style.color = mark.color || '';
       element.style.top = top + 'px';
       element.style.left = shapeLeft + 'px';
-      element.append(markSvg(shape, markWidth, height, onRight));
+      element.append(markSvg(shape, markWidth, height, onRight !== mark.flip));
       container.append(element);
       if (!text || (place !== 'left' && !onRight)) continue;
       const note = markNote(mark);
@@ -636,12 +693,13 @@
       element.style.bottom = bottom + 'px';
     }
     // A mark takes room on the left of the line, or after it when it faces a note on the right.
-    const place = line.mark?.place;
-    const indent = !line.mark ? 0 : place === 'right' ? sideNoteGap + markWidth : markIndent + (place === 'left' ? sideNoteWidth : 0);
+    const mark = shownMark(index);
+    const place = mark?.place;
+    const indent = !mark ? 0 : place === 'right' ? sideNoteGap + markWidth : markIndent + (place === 'left' ? sideNoteWidth : 0);
     row.dataset.contentWidth = Math.ceil(width);
     row.style.setProperty('--line-width', Math.ceil(width + indent) + 'px');
     // A row that changes height moves the marks below it.
-    if (line.mark || lines.querySelector('.mark-shape')) scheduleMarks();
+    if (mark || lines.querySelector('.mark-shape')) scheduleMarks();
     row.style.setProperty('--track-height', (trackEnds.length ? trackEnds.length * step - 3 : 18) + 'px');
     output.replaceChildren(fragment);
   }
@@ -670,6 +728,8 @@
   }
 
   function render() {
+    cancelAnimationFrame(draftFrame);
+    drawn = draftMarks();
     editingLine = null;
     if (title.value !== song.title) title.value = song.title;
     for (const input of byId('song-credits').querySelectorAll('[data-credit]')) {
@@ -706,18 +766,19 @@
       if (index === 0 && song.lines.length === 1) input.placeholder = 'Escreve ou cola a letra aqui';
       const lane = row.querySelector('.chord-lane');
       lane.setAttribute('aria-label', 'Colocar acorde na linha ' + (index + 1));
-      if (line?.mark) {
-        const { id, text, shape, place } = line.mark;
+      const mark = line && shownMark(index);
+      if (mark) {
+        const { id, text, shape, place } = mark;
         row.dataset.mark = id;
         row.dataset.markShape = shape;
         row.dataset.markPlace = place;
-        const first = song.lines[index - 1]?.mark?.id !== id;
-        const last = song.lines[index + 1]?.mark?.id !== id;
+        const first = shownMark(index - 1)?.id !== id;
+        const last = shownMark(index + 1)?.id !== id;
         // A note above or below sits in the first or last line. A note at the
         // side is drawn with the shape, which needs its text on the first line.
         if (first) row.dataset.markText = text;
         if (text && ((place === 'top' && first) || (place === 'bottom' && last))) {
-          const note = markNote(line.mark);
+          const note = markNote(mark);
           if (place === 'top') row.prepend(note);
           else row.append(note);
         }
@@ -1026,6 +1087,24 @@
           bold && italic ? 'bolditalic' : bold ? 'bold' : italic ? 'italic' : 'normal');
         doc.setFontSize(Number.parseFloat(style.fontSize) * .75);
         doc.setTextColor(...rgb(style.color));
+        // A turned note is measured unturned, then its first baseline point is
+        // turned around the note's centre, as the page turns it.
+        const angle = Number.parseFloat(element.style.rotate) || 0;
+        if (angle) {
+          element.style.rotate = '';
+          const box = element.getBoundingClientRect();
+          element.prepend(probe);
+          const start = probe.getBoundingClientRect();
+          probe.remove();
+          element.style.rotate = angle + 'deg';
+          const [centerX, centerY] = [(box.left + box.right) / 2, (box.top + box.bottom) / 2];
+          const [fromX, fromY] = [start.left - centerX, start.bottom - centerY];
+          const turn = angle * Math.PI / 180;
+          const x = centerX + fromX * Math.cos(turn) - fromY * Math.sin(turn);
+          const y = centerY + fromX * Math.sin(turn) + fromY * Math.cos(turn);
+          doc.text(pdfText(element.textContent), (x - bounds.left) * scale, (y - bounds.top) * scale, { angle: -angle });
+          continue;
+        }
         if (title) {
           const box = element.getBoundingClientRect();
           const align = ['center', 'right'].includes(style.textAlign) ? style.textAlign : 'left';
@@ -1368,8 +1447,10 @@
   let editingMark = null;
   let markShape = 'line';
   let markPlace = 'top';
-  // The note's own style. A size or colour of null follows the chords.
-  let markStyle = { size: null, bold: true, italic: true, color: null };
+  // The note's own style. A size or colour of null follows the chords. The
+  // note can be moved and turned, and the shape flipped.
+  const plainPlacement = { dx: 0, dy: 0, angle: 0, flip: false };
+  let markStyle = { size: null, bold: true, italic: true, color: null, ...plainPlacement };
   const markPlaces = byId('mark-places');
   // Lines picked on the sheet for a mark, from where the selection started to where it ends.
   let lineMode = false;
@@ -1385,6 +1466,10 @@
     button.setAttribute('aria-label', markShapeNames[shape]);
     button.append(markSvg(shape, markWidth, 20));
     markShapes.append(button);
+  }
+
+  function markLook() {
+    return { text: markText.value, shape: markShape, place: markPlace, ...markStyle };
   }
 
   function selectedLineRange() {
@@ -1469,10 +1554,12 @@
     lineSelection = null;
     lineDrag = null;
     markText.value = '';
+    // The next mark keeps the font style, but starts in its own place.
+    markStyle = { ...markStyle, ...plainPlacement };
     byId('mark-submit').textContent = 'Marcar linhas';
     byId('mark-cancel').hidden = true;
-    paintLineSelection();
     renderMarks();
+    showDraft();
   }
 
   // Editing a mark selects its lines, so they can be picked again on the sheet.
@@ -1485,14 +1572,15 @@
     markText.value = run.text;
     markShape = run.shape;
     markPlace = run.place;
-    markStyle = { size: run.size, bold: run.bold, italic: run.italic, color: run.color };
-    byId('mark-size').value = run.size ?? '';
+    const { size, bold, italic, color, dx, dy, angle, flip } = run;
+    markStyle = { size, bold, italic, color, dx, dy, angle, flip };
+    byId('mark-size').value = size ?? '';
     lineMode = true;
     lineSelection = { anchor: run.from, focus: run.to };
     byId('mark-submit').textContent = 'Atualizar marca';
     byId('mark-cancel').hidden = false;
-    paintLineSelection();
     renderMarks();
+    showDraft();
     if (matchMedia('(max-width: 760px)').matches) expandMobileTools(true);
     markText.focus({ preventScroll: true });
   }
@@ -1504,7 +1592,7 @@
     const line = Math.min(insertionPoint.line, song.lines.length - 1);
     lineMode = true;
     lineSelection = kept || { anchor: line, focus: line };
-    paintLineSelection();
+    showDraft();
     message(hint);
   }
 
@@ -1520,7 +1608,7 @@
     const button = event.target.closest('[data-shape]');
     if (!button) return;
     markShape = button.dataset.shape;
-    paintLineSelection();
+    showDraft();
   });
   // Shows the style buttons and a sample of the note as it will look.
   function paintMarkStyle() {
@@ -1534,11 +1622,15 @@
     preview.style.setProperty('--sheet-chord', song.layout.chordColor);
     preview.style.setProperty('--sheet-paper', song.layout.paperColor);
     styleNote(preview, markStyle);
+    byId('mark-angle').value = markStyle.angle;
+    byId('mark-angle-value').textContent = markStyle.angle + '°';
+    byId('mark-flip').setAttribute('aria-pressed', String(markStyle.flip));
+    byId('mark-reset-offset').disabled = !markStyle.dx && !markStyle.dy && !markStyle.angle;
   }
 
   function setMarkStyle(patch) {
     markStyle = { ...markStyle, ...patch };
-    paintMarkStyle();
+    showDraft();
   }
 
   byId('mark-bold').addEventListener('click', () => setMarkStyle({ bold: !markStyle.bold }));
@@ -1550,13 +1642,16 @@
   });
   byId('mark-color').addEventListener('input', (event) => setMarkStyle({ color: event.target.value }));
   byId('mark-color-reset').addEventListener('click', () => setMarkStyle({ color: null }));
-  markText.addEventListener('input', paintMarkStyle);
+  markText.addEventListener('input', showDraft);
+  byId('mark-angle').addEventListener('input', (event) => setMarkStyle({ angle: Number(event.target.value) }));
+  byId('mark-flip').addEventListener('click', () => setMarkStyle({ flip: !markStyle.flip }));
+  byId('mark-reset-offset').addEventListener('click', () => setMarkStyle({ dx: 0, dy: 0, angle: 0 }));
 
   markPlaces.addEventListener('click', (event) => {
     const button = event.target.closest('[data-place]');
     if (!button) return;
     markPlace = button.dataset.place;
-    paintLineSelection();
+    showDraft();
   });
   markForm.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -1567,7 +1662,7 @@
       return;
     }
     try {
-      const next = model.setMark(song, range.from, range.to, { text: markText.value, shape: markShape, place: markPlace, ...markStyle }, editingMark ?? undefined);
+      const next = model.setMark(song, range.from, range.to, markLook(), editingMark ?? undefined);
       const feedback = editingMark === null ? 'Marca adicionada.' : 'Marca atualizada.';
       resetMarkForm();
       change(next, { feedback });
@@ -1595,7 +1690,7 @@
     return row && !row.inert ? Number(row.dataset.line) : null;
   }
   lines.addEventListener('pointerdown', (event) => {
-    if (!lineMode || event.button !== 0) return;
+    if (!lineMode || event.button !== 0 || event.target.closest('.mark-note')) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     const index = lineAt(event.clientX, event.clientY);
@@ -1603,14 +1698,14 @@
     lineSelection = event.shiftKey && lineSelection ? { ...lineSelection, focus: index } : { anchor: index, focus: index };
     lineDrag = event.pointerId;
     lines.setPointerCapture(event.pointerId);
-    paintLineSelection();
+    showDraft();
   }, true);
   lines.addEventListener('pointermove', (event) => {
     if (lineDrag !== event.pointerId) return;
     const index = lineAt(event.clientX, event.clientY);
     if (index === null || index === lineSelection.focus) return;
     lineSelection = { ...lineSelection, focus: index };
-    paintLineSelection();
+    showDraft();
   });
   for (const eventType of ['pointerup', 'pointercancel']) {
     lines.addEventListener(eventType, (event) => {
@@ -1630,9 +1725,60 @@
     event.preventDefault();
     const focus = Math.min(song.lines.length - 1, Math.max(0, (lineSelection?.focus ?? 0) + (event.key === 'ArrowUp' ? -1 : 1)));
     lineSelection = event.shiftKey && lineSelection ? { ...lineSelection, focus } : { anchor: focus, focus };
-    paintLineSelection();
+    showDraft();
     lines.children[focus].scrollIntoView({ block: 'nearest' });
   });
+
+  // Dragging a note moves it. The note of the mark being drafted moves with
+  // the rest of the draft; the note of a saved mark moves at once, as a
+  // change that Anular can undo. A press without a drag still opens the mark.
+  let noteDrag = null;
+  let noteDragged = false;
+  lines.addEventListener('pointerdown', (event) => {
+    const note = event.target.closest('.mark-note');
+    if (!note || event.button !== 0) return;
+    const id = Number(note.dataset.editMark);
+    const mark = shownLines().find((line) => line.mark?.id === id)?.mark;
+    if (!mark) return;
+    event.preventDefault();
+    event.stopPropagation();
+    noteDrag = { id, note, pointerId: event.pointerId, x: event.clientX, y: event.clientY, dx: mark.dx, dy: mark.dy, moved: false };
+    note.setPointerCapture(event.pointerId);
+  }, true);
+  lines.addEventListener('pointermove', (event) => {
+    if (noteDrag?.pointerId !== event.pointerId) return;
+    const [moveX, moveY] = [event.clientX - noteDrag.x, event.clientY - noteDrag.y];
+    if (!noteDrag.moved && Math.hypot(moveX, moveY) < 4) return;
+    noteDrag.moved = true;
+    noteDrag.note.style.translate = noteDrag.dx + moveX + 'px ' + (noteDrag.dy + moveY) + 'px';
+  });
+  function endNoteDrag(event, cancelled) {
+    if (noteDrag?.pointerId !== event.pointerId) return;
+    const { id, moved, dx, dy, x, y } = noteDrag;
+    noteDrag = null;
+    if (!moved) return;
+    noteDragged = true;
+    setTimeout(() => { noteDragged = false; });
+    if (cancelled) {
+      render();
+      return;
+    }
+    const { min, max } = model.noteOffset;
+    const clamp = (value) => Math.min(max, Math.max(min, Math.round(value)));
+    const offset = { dx: clamp(dx + event.clientX - x), dy: clamp(dy + event.clientY - y) };
+    if (id === drawn.draft) {
+      setMarkStyle(offset);
+      return;
+    }
+    const run = model.markRuns(song).find((item) => item.id === id);
+    if (!run) {
+      render();
+      return;
+    }
+    change(model.setMark(song, run.from, run.to, { ...run, ...offset }, id), { feedback: 'Nota movida. Usa Anular para a pôr onde estava.' });
+  }
+  lines.addEventListener('pointerup', (event) => endNoteDrag(event, false));
+  lines.addEventListener('pointercancel', (event) => endNoteDrag(event, true));
 
   // The line with the text cursor shows its plain text for typing. Switching
   // waits until the pointer is released so the layout never moves under a click.
@@ -1910,7 +2056,8 @@
   lines.addEventListener('click', (event) => {
     const note = event.target.closest('.mark-note');
     if (note && !blockPaste) {
-      editMark(Number(note.dataset.editMark));
+      // The click that ends a drag only moves the note.
+      if (!noteDragged && Number(note.dataset.editMark) !== drawn.draft) editMark(Number(note.dataset.editMark));
       return;
     }
     const row = event.target.closest('.song-line');

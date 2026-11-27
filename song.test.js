@@ -150,8 +150,8 @@ test('a pasted chord block can be limited in rows', () => {
 test('a mark covers a run of lines and follows them through edits', () => {
   const base = song.readChordPro('[C]um\n[G]dois\ntrês\nquatro');
   const marked = song.setMark(base, 1, 2, { text: '  Repetir duas vezes,\na primeira lenta ', shape: 'brace' });
-  assert.deepEqual(song.markRuns(marked), [{ id: 0, text: 'Repetir duas vezes, a primeira lenta', shape: 'brace', place: 'top', size: null, bold: true, italic: true, color: null, from: 1, to: 2 }]);
-  assert.deepEqual(song.markRuns(song.setMark(base, 2, 0)), [{ id: 0, text: '', shape: 'line', place: 'top', size: null, bold: true, italic: true, color: null, from: 0, to: 2 }]);
+  assert.deepEqual(song.markRuns(marked), [{ id: 0, text: 'Repetir duas vezes, a primeira lenta', shape: 'brace', place: 'top', size: null, bold: true, italic: true, color: null, dx: 0, dy: 0, angle: 0, flip: false, from: 1, to: 2 }]);
+  assert.deepEqual(song.markRuns(song.setMark(base, 2, 0)), [{ id: 0, text: '', shape: 'line', place: 'top', size: null, bold: true, italic: true, color: null, dx: 0, dy: 0, angle: 0, flip: false, from: 0, to: 2 }]);
   assert.throws(() => song.setMark(base, 0, 9, { text: 'x' }));
   assert.throws(() => song.setMark(base, 0, 1, { shape: 'star' }));
   assert.throws(() => song.setMark(base, 0, 1, { place: 'middle' }));
@@ -171,7 +171,7 @@ test('a mark covers a run of lines and follows them through edits', () => {
   assert.deepEqual(song.markRuns(inner).map(({ text, shape, from, to }) => [text, shape, from, to]),
     [['A', 'line', 0, 0], ['B', 'arrow-down', 1, 1], ['A', 'line', 2, 3]]);
   const moved = song.setMark(marked, 3, 3, { text: 'Só no fim', shape: 'arrow-up', place: 'left' }, 0);
-  assert.deepEqual(song.markRuns(moved), [{ id: 0, text: 'Só no fim', shape: 'arrow-up', place: 'left', size: null, bold: true, italic: true, color: null, from: 3, to: 3 }]);
+  assert.deepEqual(song.markRuns(moved), [{ id: 0, text: 'Só no fim', shape: 'arrow-up', place: 'left', size: null, bold: true, italic: true, color: null, dx: 0, dy: 0, angle: 0, flip: false, from: 3, to: 3 }]);
   assert.deepEqual(song.markRuns(song.removeMark(marked, 0)), []);
 });
 
@@ -244,7 +244,7 @@ test('a mirrored mark shape faces right', () => {
 test('each mark note keeps its own size, weight, slant and colour', () => {
   const sheet = song.readChordPro('um\ndois\ntrês');
   const styled = song.setMark(sheet, 0, 1, { text: 'Forte', size: 20, bold: false, italic: true, color: '#C0392B' });
-  assert.deepEqual(song.markRuns(styled)[0], { id: 0, text: 'Forte', shape: 'line', place: 'top', size: 20, bold: false, italic: true, color: '#c0392b', from: 0, to: 1 });
+  assert.deepEqual(song.markRuns(styled)[0], { id: 0, text: 'Forte', shape: 'line', place: 'top', size: 20, bold: false, italic: true, color: '#c0392b', dx: 0, dy: 0, angle: 0, flip: false, from: 0, to: 1 });
   assert.deepEqual(song.readProject(song.projectText(styled)).lines, styled.lines);
   // Another mark beside it keeps its default look, and the two stay apart.
   const both = song.setMark(styled, 2, 2, { text: 'Normal' });
@@ -255,4 +255,22 @@ test('each mark note keeps its own size, weight, slant and colour', () => {
   const broken = JSON.parse(song.projectText(styled));
   broken.lines[0].mark.color = 'javascript:alert(1)';
   assert.throws(() => song.readProject(JSON.stringify(broken)));
+});
+
+test('a mark note can be moved and turned, and its shape flipped', () => {
+  const sheet = song.readChordPro('um\ndois\ntrês');
+  const placed = song.setMark(sheet, 0, 1, { text: 'Refrão', shape: 'bracket', dx: -24, dy: 12, angle: -90, flip: true });
+  const [run] = song.markRuns(placed);
+  assert.deepEqual([run.dx, run.dy, run.angle, run.flip], [-24, 12, -90, true]);
+  assert.deepEqual(song.readProject(song.projectText(placed)).lines, placed.lines);
+  // Saved before notes could move: the note stays where its position puts it.
+  const old = JSON.parse(song.projectText(placed));
+  for (const line of old.lines) if (line.mark) for (const key of ['dx', 'dy', 'angle', 'flip']) delete line.mark[key];
+  assert.deepEqual(song.markRuns(song.readProject(JSON.stringify(old))).map(({ dx, dy, angle, flip }) => [dx, dy, angle, flip]), [[0, 0, 0, false]]);
+  for (const bad of [{ dx: 401 }, { dy: -401 }, { dx: 1.5 }, { angle: 91 }, { angle: -91 }, { flip: 1 }]) {
+    assert.throws(() => song.setMark(sheet, 0, 0, { text: 'x', ...bad }), JSON.stringify(bad));
+  }
+  // Moving a note is a change to the same mark, which keeps its lines.
+  const moved = song.setMark(placed, run.from, run.to, { ...run, dx: 0, dy: 0 }, run.id);
+  assert.deepEqual(song.markRuns(moved).map(({ id, from, to, dx, dy, angle }) => [id, from, to, dx, dy, angle]), [[0, 0, 1, 0, 0, -90]]);
 });
